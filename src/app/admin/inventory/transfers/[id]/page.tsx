@@ -154,8 +154,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
           <CardTitle className="text-lg">Transfer Items</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border border-border/50 overflow-hidden">
-            <table className="w-full text-sm text-left">
+          <div className="overflow-x-auto rounded-md border border-border/50">
+            <table className="w-full min-w-[520px] text-sm text-left">
               <thead className="bg-secondary/30 text-muted-foreground font-medium border-b border-border/50">
                 <tr>
                   <th className="px-4 py-3">Product Name</th>

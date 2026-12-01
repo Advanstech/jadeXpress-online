@@ -29,12 +29,12 @@ export default function TransfersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Stock Transfers</h1>
           <p className="text-muted-foreground mt-1">Manage inter-branch inventory transfers</p>
         </div>
-        <Button asChild className="gap-2">
+        <Button asChild className="gap-2 self-start sm:self-auto">
           <Link href="/admin/inventory/transfers/new">
             <Plus className="w-4 h-4" />
             New Transfer
@@ -63,8 +63,8 @@ export default function TransfersPage() {
               </Button>
             </div>
           ) : (
-            <div className="rounded-md border border-border/50 overflow-hidden">
-              <table className="w-full text-sm text-left">
+            <div className="overflow-x-auto rounded-md border border-border/50">
+              <table className="w-full min-w-[640px] text-sm text-left">
                 <thead className="bg-secondary/30 text-muted-foreground font-medium border-b border-border/50">
                   <tr>
                     <th className="px-4 py-3">Transfer #</th>

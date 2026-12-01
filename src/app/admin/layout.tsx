@@ -55,16 +55,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      {/* Standalone Sidebar */}
+    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:flex-row lg:overflow-hidden">
+      {/* Standalone Sidebar (desktop rail + phone top bar & drawer) */}
       <AdminSidebar />
-      
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto custom-scrollbar relative scroll-smooth">
+
+      <main className="relative min-w-0 flex-1 custom-scrollbar scroll-smooth lg:overflow-y-auto">
         {/* Subtle background glow effect */}
         <div className="absolute top-0 inset-x-0 h-[500px] bg-gradient-to-b from-primary/5 to-transparent pointer-events-none -z-10" />
-        
-        <div className="container py-8 max-w-[1600px] min-h-full">
+
+        <div className="container min-h-full max-w-[1600px] px-4 py-5 sm:px-6 lg:py-8">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 10 }}

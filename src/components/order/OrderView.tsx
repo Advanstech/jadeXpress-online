@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { formatGHS, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type {
   TrackedOrderItem,
@@ -13,6 +13,7 @@ interface OrderViewProps {
   email?: string;
   status: string;
   paymentStatus: string;
+  paymentMethod?: string | null;
   subtotal: number;
   shippingFee: number;
   total: number;
@@ -35,6 +36,8 @@ interface OrderViewProps {
       service?: string;
       eta?: string;
       trackingNumber?: string;
+      dispatchedAt?: string;
+      deliveredAt?: string;
     } | null;
   };
 }
@@ -46,6 +49,113 @@ const statusStyles: Record<string, string> = {
   delivered: "bg-primary text-primary-foreground",
   cancelled: "bg-destructive text-destructive-foreground",
 };
+
+// Raw API values are lower-case machine names; these are what a customer reads.
+const statusLabels: Record<string, string> = {
+  pending: "Order placed",
+  processing: "Confirmed — preparing",
+  packed: "Packed",
+  ready_for_pickup: "Ready for pickup",
+  shipped: "On the way",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  delivery_update: "Delivery update",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
+};
+
+const paymentLabels: Record<string, string> = {
+  paid: "Paid",
+  unpaid: "Payment pending",
+  pending: "Payment pending",
+  authorized: "Payment authorised",
+  failed: "Payment failed",
+  refunded: "Refunded",
+  partially_refunded: "Partly refunded",
+};
+
+function label(map: Record<string, string>, value: string) {
+  return map[value] ?? value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+// The journey a customer actually cares about. `pending` is where every order
+// starts, so it always reads as done once anything else has happened.
+const progressSteps = [
+  { key: "pending", label: "Placed" },
+  { key: "processing", label: "Confirmed" },
+  { key: "shipped", label: "On the way" },
+  { key: "delivered", label: "Delivered" },
+];
+
+function DeliveryProgress({
+  status,
+  timeline,
+}: {
+  status: string;
+  timeline: TrackedTimelineEvent[];
+}) {
+  if (status === "cancelled") {
+    return (
+      <div className="border-b border-border bg-destructive/10 px-5 py-3 text-sm font-medium text-destructive">
+        This order was cancelled.
+      </div>
+    );
+  }
+
+  const reached = Math.max(
+    0,
+    progressSteps.findIndex((s) => s.key === status),
+  );
+
+  return (
+    <div className="border-b border-border bg-secondary/20 px-4 py-4 sm:px-5">
+      <ol className="flex items-start gap-1">
+        {progressSteps.map((step, i) => {
+          const done = i <= reached;
+          const stamp = timeline.find((t) => t.status === step.key)?.createdAt;
+          return (
+            <li key={step.key} className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold",
+                    done
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-muted-foreground",
+                    i === reached && "ring-2 ring-primary/30",
+                  )}
+                >
+                  {done ? <Check className="size-3.5" /> : i + 1}
+                </span>
+                {i < progressSteps.length - 1 && (
+                  <span
+                    className={cn(
+                      "h-0.5 flex-1 rounded-full",
+                      i < reached ? "bg-primary" : "bg-border",
+                    )}
+                  />
+                )}
+              </div>
+              <p
+                className={cn(
+                  "mt-2 truncate text-xs font-medium",
+                  done ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {step.label}
+              </p>
+              {stamp && (
+                <p className="truncate text-[10px] text-muted-foreground">
+                  {formatDate(stamp)}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
 
 export function OrderView(order: OrderViewProps) {
   return (
@@ -61,13 +171,19 @@ export function OrderView(order: OrderViewProps) {
         </div>
         <div className="flex items-center gap-2">
           <Badge className={cn(statusStyles[order.status] ?? "bg-muted text-muted-foreground")}>
-            {order.status}
+            {label(statusLabels, order.status)}
           </Badge>
-          <Badge variant="outline" className="capitalize">
-            {order.paymentStatus}
+          <Badge variant="outline">
+            {label(paymentLabels, order.paymentStatus)}
+            {/* Which rail actually took the money — card, momo, cash */}
+            {order.paymentStatus === "paid" && order.paymentMethod
+              ? ` · ${order.paymentMethod}`
+              : ""}
           </Badge>
         </div>
       </div>
+
+      <DeliveryProgress status={order.status} timeline={order.timeline} />
 
       <div className="grid gap-8 p-5 md:grid-cols-2">
         <div>
@@ -137,22 +253,36 @@ export function OrderView(order: OrderViewProps) {
             )}
           </div>
           <DeliveryMap order={order} />
-          {order.shippingAddress.courier?.provider && (
-            <div className="mt-3 rounded-lg border border-border bg-card p-4 text-sm">
+          {(order.shippingAddress.courier?.provider ||
+            order.shippingAddress.courier?.trackingNumber) && (
+            <div className="mt-3 rounded-lg border border-primary/20 bg-primary/[0.04] p-4 text-sm">
               <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                 Courier
               </p>
               <p className="mt-1 font-medium text-foreground">
-                {order.shippingAddress.courier.provider}
-                {order.shippingAddress.courier.service &&
+                {order.shippingAddress.courier?.provider ?? "JadeXpress delivery"}
+                {order.shippingAddress.courier?.service &&
                   ` · ${order.shippingAddress.courier.service}`}
               </p>
-              <p className="text-sm text-muted-foreground">
-                {order.shippingAddress.courier.eta}
-              </p>
-              {order.shippingAddress.courier.trackingNumber && (
+              {order.shippingAddress.courier?.trackingNumber && (
                 <p className="mt-1 text-xs font-medium text-primary">
                   Tracking {order.shippingAddress.courier.trackingNumber}
+                </p>
+              )}
+              {order.shippingAddress.courier?.eta &&
+                order.status !== "delivered" && (
+                  <p className="text-sm text-muted-foreground">
+                    Expected: {order.shippingAddress.courier.eta}
+                  </p>
+                )}
+              {order.shippingAddress.courier?.dispatchedAt && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Dispatched {formatDateTime(order.shippingAddress.courier.dispatchedAt)}
+                </p>
+              )}
+              {order.shippingAddress.courier?.deliveredAt && (
+                <p className="text-xs font-medium text-primary">
+                  Delivered {formatDateTime(order.shippingAddress.courier.deliveredAt)}
                 </p>
               )}
             </div>
@@ -174,10 +304,10 @@ export function OrderView(order: OrderViewProps) {
                 <Check className="size-3.5" />
               </span>
               <div>
-                <p className="text-sm font-medium capitalize text-foreground">
-                  {event.status}
+                <p className="text-sm font-medium text-foreground">
+                  {label(statusLabels, event.status)}
                 </p>
-                {event.note && (
+                {event.note && event.note !== label(statusLabels, event.status) && (
                   <p className="text-sm text-muted-foreground">{event.note}</p>
                 )}
                 <p className="text-xs text-muted-foreground">

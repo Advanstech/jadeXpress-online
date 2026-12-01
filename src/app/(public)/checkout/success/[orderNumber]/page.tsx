@@ -20,6 +20,15 @@ export default function CheckoutSuccess() {
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
+  // Hand the number and email to /track-order so the status opens immediately —
+  // the success page cannot render the order after a return from the bank page
+  // when sessionStorage is empty (different tab, different device).
+  const trackedEmail = email || order?.email || "";
+  const trackHref =
+    orderNumber && trackedEmail
+      ? `/track-order?order=${encodeURIComponent(String(orderNumber))}&email=${encodeURIComponent(trackedEmail)}`
+      : "/track-order";
+
   useEffect(() => {
     const raw = sessionStorage.getItem("jadexpress_last_order");
     const parsed = raw ? (JSON.parse(raw) as { orderNumber: string; email: string }) : null;
@@ -141,7 +150,7 @@ export default function CheckoutSuccess() {
           </Reveal>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
             <Button asChild variant="outline" className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
-              <Link to="/track-order">Track this order</Link>
+              <Link to={trackHref}>Track this order</Link>
             </Button>
             <Button asChild className="shadow-gold">
               <Link to="/shop">Continue shopping</Link>
@@ -205,7 +214,7 @@ export default function CheckoutSuccess() {
               </p>
             </div>
             <Button asChild>
-              <Link to="/track-order">Track your order</Link>
+              <Link to={trackHref}>Track your order</Link>
             </Button>
           </div>
         )}

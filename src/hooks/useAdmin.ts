@@ -134,36 +134,108 @@ export interface MessagesResponse {
   };
 }
 
+export interface AdminDailyPoint {
+  key: string; // 2026-11-30 — local calendar day
+  label: string; // Mon
+  day: string; // 30 Nov
+  orders: number;
+  paid: number;
+  revenue: number; // GHS, paid orders only
+}
+
+export interface AdminStats {
+  orders: number;
+  pending: number;
+  unpaid: number;
+  revenue: number;
+  revenueToday: number;
+  revenue7d: number;
+  orders7d: number;
+  paidOrders: number;
+  products: number;
+  customers: number;
+  messages: number;
+  unread: number;
+  daily: AdminDailyPoint[];
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function dayKey(d: Date): string {
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+/** The last seven calendar days, oldest first, bucketed from the orders we
+ *  already hold — the charts never invent a number the shop cannot back up. */
+function lastSevenDays(orders: ApiOrder[]): AdminDailyPoint[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const buckets = new Map<string, AdminDailyPoint>();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    buckets.set(dayKey(d), {
+      key: dayKey(d),
+      label: WEEKDAYS[d.getDay()],
+      day: d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+      orders: 0,
+      paid: 0,
+      revenue: 0,
+    });
+  }
+
+  for (const order of orders) {
+    const created = new Date(order.createdAt);
+    if (Number.isNaN(created.getTime())) continue;
+    const bucket = buckets.get(dayKey(created));
+    if (!bucket) continue;
+    bucket.orders += 1;
+    if (order.paymentStatus === "paid") {
+      bucket.paid += 1;
+      bucket.revenue += order.totalPesewas / 100;
+    }
+  }
+
+  return [...buckets.values()];
+}
+
 export function useAdminStats() {
-  return useQuery({
+  return useQuery<AdminStats>({
     queryKey: ["admin", "stats"],
+    // Deliberately no per-call .catch: a failed request must reach the page so it
+    // can say "couldn't load" instead of reporting GH₵0.00 for a shop that just sold.
     queryFn: async () => {
       const [orders, customersRes, productsRes, inboxRes] = await Promise.all([
-        api.get<ApiOrder[]>("storefront/orders").catch(() => [] as ApiOrder[]),
-        api
-          .get<PaginatedResponse<{ id: string }>>("customers?limit=1&page=1")
-          .catch(() => ({ data: [], meta: { total: 0 } }) as PaginatedResponse<{ id: string }>),
-        api
-          .get<PaginatedResponse<{ id: string }>>("inventory/products?limit=1&page=1")
-          .catch(() => ({ data: [], meta: { total: 0 } }) as PaginatedResponse<{ id: string }>),
-        api
-          .get<MessagesResponse>("storefront/admin/inbox?limit=1&page=1")
-          .catch(() => ({ data: [], meta: { total: 0, unreadCount: 0 } }) as unknown as MessagesResponse),
+        api.get<ApiOrder[]>("storefront/orders"),
+        api.get<PaginatedResponse<{ id: string }>>("customers?limit=1&page=1"),
+        api.get<PaginatedResponse<{ id: string }>>("inventory/products?limit=1&page=1"),
+        api.get<MessagesResponse>("storefront/admin/inbox?limit=1&page=1"),
       ]);
 
       const paid = orders.filter((o) => o.paymentStatus === "paid");
-      const revenue = paid.reduce((sum, o) => sum + o.totalPesewas / 100, 0);
+      const daily = lastSevenDays(orders);
+      const todayKey = dayKey(new Date());
 
       return {
         orders: orders.length,
         pending: orders.filter((o) => o.status === "pending").length,
-        revenue,
-        products: productsRes.meta.total,
-        customers: customersRes.meta.total,
+        unpaid: orders.filter((o) => o.paymentStatus !== "paid").length,
+        revenue: paid.reduce((sum, o) => sum + o.totalPesewas / 100, 0),
+        revenueToday: daily.find((d) => d.key === todayKey)?.revenue ?? 0,
+        revenue7d: daily.reduce((sum, d) => sum + d.revenue, 0),
+        orders7d: daily.reduce((sum, d) => sum + d.orders, 0),
+        paidOrders: paid.length,
+        products: productsRes.meta?.total ?? 0,
+        customers: customersRes.meta?.total ?? 0,
         messages: inboxRes.meta?.total ?? 0,
         unread: inboxRes.meta?.unreadCount ?? 0,
+        daily,
       };
     },
+    staleTime: 15_000,
   });
 }
 

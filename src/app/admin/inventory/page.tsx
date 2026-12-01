@@ -20,7 +20,7 @@ export default function AdminInventoryPage() {
   return (
     <div className="space-y-6 relative">
       {/* Sticky Header with Backdrop Blur */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 py-4 bg-background/80 backdrop-blur-xl border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="sticky top-14 z-20 -mx-4 px-4 py-4 bg-background/80 backdrop-blur-xl border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 lg:top-0">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground tracking-tight">
             Inventory Management
@@ -102,16 +102,16 @@ export default function AdminInventoryPage() {
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-muted-foreground uppercase bg-secondary/30">
               <tr>
-                <th className="px-6 py-4 font-medium">Product</th>
-                <th className="px-6 py-4 font-medium">SKU</th>
-                <th className="px-6 py-4 font-medium cursor-pointer hover:text-primary transition-colors">
+                <th className="px-3 py-4 font-medium sm:px-6">Product</th>
+                <th className="hidden px-3 py-4 font-medium sm:table-cell sm:px-6">SKU</th>
+                <th className="px-3 py-4 font-medium cursor-pointer hover:text-primary transition-colors sm:px-6">
                   <div className="flex items-center gap-1">Price <ArrowUpDown className="size-3" /></div>
                 </th>
-                <th className="px-6 py-4 font-medium cursor-pointer hover:text-primary transition-colors">
+                <th className="px-3 py-4 font-medium cursor-pointer hover:text-primary transition-colors sm:px-6">
                   <div className="flex items-center gap-1">Stock <ArrowUpDown className="size-3" /></div>
                 </th>
-                <th className="px-6 py-4 font-medium">Status</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="hidden px-3 py-4 font-medium sm:table-cell sm:px-6">Status</th>
+                <th className="hidden px-3 py-4 text-right sm:table-cell sm:px-6">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -130,7 +130,7 @@ export default function AdminInventoryPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 }}
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4 sm:px-6">
                       <div className="flex items-center gap-3">
                         <div className="size-10 rounded-md border border-border/50 bg-secondary/50 overflow-hidden shrink-0">
                           {product.images[0] ? (
@@ -139,29 +139,29 @@ export default function AdminInventoryPage() {
                             <Package className="size-5 m-auto mt-2.5 text-muted-foreground/50" />
                           )}
                         </div>
-                        <div className="min-w-0 max-w-[200px]">
+                        <div className="min-w-0 max-w-[130px] sm:max-w-[200px]">
                           <p className="font-medium text-foreground truncate">{product.name}</p>
                           <p className="text-xs text-muted-foreground truncate">{product.categorySlug}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs text-muted-foreground">{product.sku}</td>
-                    <td className="px-6 py-4 font-medium text-foreground">
+                    <td className="hidden px-3 py-4 font-mono text-xs text-muted-foreground sm:table-cell sm:px-6">{product.sku}</td>
+                    <td className="px-3 py-4 font-medium text-foreground sm:px-6">
                       {formatGHS(product.price)}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4 sm:px-6">
                       <span className={`font-medium ${product.stock === 0 ? 'text-rose-500' : product.stock < 10 ? 'text-amber-500' : 'text-foreground'}`}>
                         {product.stock}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="hidden px-3 py-4 sm:table-cell sm:px-6">
                       <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                         product.status === 'active' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-secondary text-muted-foreground'
                       }`}>
                         <span className="capitalize">{product.status}</span>
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="hidden px-3 py-4 text-right sm:table-cell sm:px-6">
                       <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
                         <MoreHorizontal className="size-4" />
                       </Button>

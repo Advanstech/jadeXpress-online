@@ -6,6 +6,8 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https: wss: http://localhost:*",
   "frame-src 'self' https://*.paystack.co https://*.stanbicbank.com.gh https://*.advansistechnologies.com https://maps.google.com https://www.google.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https:",
@@ -35,6 +37,21 @@ const nextConfig = {
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      // The worker must never be served from a stale cache — a browser holding
+      // an old sw.js can never discover a new one. Scope it to the whole origin
+      // so /offline and every cached page fall inside it.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+      // Cheap to revalidate, and a stale manifest delays every icon change.
+      {
+        source: "/manifest.webmanifest",
+        headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }],
       },
     ];
   },

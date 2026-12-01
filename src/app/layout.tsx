@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { Providers } from "./providers";
+import { PwaRegister } from "@/components/pwa-register";
+import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { SITE } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -34,12 +36,22 @@ export const metadata: Metadata = {
   authors: [{ name: "JadeXpress Enterprise", url: "https://jadexpressgh.com" }],
   creator: "JadeXpress Enterprise",
   publisher: "JadeXpress Enterprise",
+  applicationName: "JadeXpress",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "JadeXpress",
+    statusBarStyle: "default",
+  },
   icons: {
     icon: [
-      { url: "/favicon.ico" },
-      { url: "/icon.png", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    apple: "/apple-icon.png",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: ["/favicon.ico"],
   },
   openGraph: {
     type: "website",
@@ -51,7 +63,7 @@ export const metadata: Metadata = {
     siteName: "JadeXpress",
     images: [
       {
-        url: "/og-image.jpg",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "JadeXpress — The Vitamin Shop & Beauty Care",
@@ -63,7 +75,7 @@ export const metadata: Metadata = {
     title: "JadeXpress — The Vitamin Shop & Beauty Care",
     description:
       "Welcome to JadeXpress. Genuine vitamins, clinical-strength supplements, and beauty essentials delivered across Ghana and worldwide.",
-    images: ["/og-image.jpg"],
+    images: ["/og-image.png"],
   },
   robots: {
     index: true,
@@ -143,7 +155,11 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <PwaRegister />
+          {children}
+          <PwaInstallPrompt />
+        </Providers>
       </body>
     </html>
   );

@@ -112,12 +112,15 @@ export interface OrderShippingAddress {
   city: string;
   street: string;
   digitalAddress?: string | null;
-  /** Courier quote attached at checkout (Speedaf / DHL mock). */
+  /** Courier block — quoted at checkout, then maintained by staff in /admin. */
   courier?: {
     provider?: string;
     service?: string;
     eta?: string;
     trackingNumber?: string;
+    /** ISO timestamps stamped once when the parcel leaves / arrives. */
+    dispatchedAt?: string;
+    deliveredAt?: string;
   } | null;
   /** Fulfilment branch chosen at checkout (Dzorwulu / Israel Park / …). */
   deliveryBranch?: string | null;

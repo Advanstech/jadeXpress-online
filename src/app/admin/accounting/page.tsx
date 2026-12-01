@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { DollarSign, FileText, ArrowUpRight, ArrowDownRight, Wallet, Download, RefreshCw } from "lucide-react";
+import { DollarSign, FileText, Wallet, Download, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAdminOrders, useAdminStats } from "@/hooks/useAdmin";
@@ -38,7 +38,7 @@ export default function AdminAccountingPage() {
   return (
     <div className="space-y-6 relative">
       {/* Sticky Header */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 py-4 bg-background/80 backdrop-blur-xl border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="sticky top-14 z-20 -mx-4 px-4 py-4 bg-background/80 backdrop-blur-xl border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 lg:top-0">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground tracking-tight">
             Accounting Hub
@@ -68,10 +68,6 @@ export default function AdminAccountingPage() {
                 <div className="p-2 bg-emerald-500/10 text-emerald-500 rounded-lg">
                   <Wallet className="size-5" />
                 </div>
-                <span className="flex items-center text-xs font-medium text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                  <ArrowUpRight className="size-3 mr-1" />
-                  +12.5%
-                </span>
               </div>
               <p className="text-sm font-medium text-muted-foreground">Paid Revenue</p>
               <p className="text-3xl font-bold font-display text-foreground mt-1">
@@ -91,10 +87,6 @@ export default function AdminAccountingPage() {
                 <div className="p-2 bg-rose-500/10 text-rose-500 rounded-lg">
                   <RefreshCw className="size-5" />
                 </div>
-                <span className="flex items-center text-xs font-medium text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full">
-                  <ArrowDownRight className="size-3 mr-1" />
-                  -2.4%
-                </span>
               </div>
               <p className="text-sm font-medium text-muted-foreground">Pending Collections</p>
               <p className="text-3xl font-bold font-display text-foreground mt-1">
@@ -114,10 +106,6 @@ export default function AdminAccountingPage() {
                 <div className="p-2 bg-primary/20 text-primary rounded-lg">
                   <DollarSign className="size-5" />
                 </div>
-                <span className="flex items-center text-xs font-medium text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                  <ArrowUpRight className="size-3 mr-1" />
-                  +8.1%
-                </span>
               </div>
               <p className="text-sm font-medium text-muted-foreground">Orders</p>
               <p className="text-3xl font-bold font-display text-foreground mt-1">
@@ -141,11 +129,11 @@ export default function AdminAccountingPage() {
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-muted-foreground uppercase bg-secondary/30">
               <tr>
-                <th className="px-6 py-4 font-medium">Date</th>
-                <th className="px-6 py-4 font-medium">Description</th>
-                <th className="px-6 py-4 font-medium">Method</th>
-                <th className="px-6 py-4 font-medium text-right">Amount</th>
-                <th className="px-6 py-4 font-medium">Status</th>
+                <th className="px-3 py-4 font-medium sm:px-6">Date</th>
+                <th className="px-3 py-4 font-medium sm:px-6">Description</th>
+                <th className="hidden px-3 py-4 font-medium sm:table-cell sm:px-6">Method</th>
+                <th className="px-3 py-4 font-medium text-right sm:px-6">Amount</th>
+                <th className="hidden px-3 py-4 font-medium sm:table-cell sm:px-6">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -164,15 +152,15 @@ export default function AdminAccountingPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 + 0.2 }}
                   >
-                    <td className="px-6 py-4 text-muted-foreground">{tx.date}</td>
-                    <td className="px-6 py-4 font-medium text-foreground">{tx.description}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{tx.method}</td>
-                    <td className="px-6 py-4 font-medium text-right text-foreground">
+                    <td className="whitespace-nowrap px-3 py-4 text-muted-foreground sm:px-6">{tx.date}</td>
+                    <td className="px-3 py-4 font-medium text-foreground sm:px-6">{tx.description}</td>
+                    <td className="hidden px-3 py-4 text-muted-foreground sm:table-cell sm:px-6">{tx.method}</td>
+                    <td className="whitespace-nowrap px-3 py-4 font-medium text-right text-foreground sm:px-6">
                       <span className={tx.settled ? "text-emerald-500" : "text-muted-foreground"}>
                         {tx.settled ? "+" : ""}{formatGHS(tx.amount)}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="hidden px-3 py-4 sm:table-cell sm:px-6">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider ${
                         tx.settled ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'
                       }`}>

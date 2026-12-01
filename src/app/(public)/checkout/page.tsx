@@ -40,7 +40,7 @@ import { Reveal } from "@/components/motion/Reveal";
 import { Link } from "@/components/Link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { type ApiOrder } from "@/hooks/useOrders";
 import { getCourierQuote, type CourierQuote } from "@/lib/couriers";
 import { formatGHS } from "@/lib/format";
@@ -406,14 +406,32 @@ export default function Checkout() {
           return;
         }
         // Never fall through to a fake "thank you" — an order that was not
-        // collected must fail loudly so staff can follow up.
-        throw new Error("Payment page unavailable");
+        // collected must fail loudly so staff can follow up. The order exists
+        // but is unpaid, so say exactly that and let the customer retry.
+        toast.error(
+          "The bank's payment page could not be opened — no money was taken. Please try again.",
+        );
+        setPlacing(false);
+        setProcessing(false);
+        setRedirecting(false);
+        return;
       }
 
       // No other rail is wired: the order exists but is unpaid, and the error
       // toast above tells the customer nothing was charged.
-    } catch {
-      toast.error("Payment could not be started. No money was taken — please try again.");
+    } catch (err) {
+      // Never a bare "something went wrong": the API already says what is wrong
+      // ("Only 1 left in stock for …", "Payment page unavailable", a gateway
+      // refusal). Show that, and only fall back when there is nothing to say.
+      const reason =
+        err instanceof ApiError && err.status >= 400 && err.status < 500 && err.message
+          ? err.message
+          : null;
+      toast.error(
+        reason
+          ? `${reason.replace(/\.$/, "")} — no money was taken.`
+          : "Payment could not be started. No money was taken — please try again.",
+      );
       // Only the failure path clears the flags: on success we stay in the busy
       // state until the browser leaves the page.
       setPlacing(false);

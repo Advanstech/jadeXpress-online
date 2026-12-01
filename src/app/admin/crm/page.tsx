@@ -31,7 +31,7 @@ export default function AdminCRMPage() {
   return (
     <div className="space-y-6 relative">
       {/* Sticky Header */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 py-4 bg-background/80 backdrop-blur-xl border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="sticky top-14 z-20 -mx-4 px-4 py-4 bg-background/80 backdrop-blur-xl border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 lg:top-0">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground tracking-tight flex items-center gap-2">
             <Sparkles className="size-6 text-primary" />
