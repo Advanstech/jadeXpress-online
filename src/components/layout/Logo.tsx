@@ -1,6 +1,5 @@
 "use client";
 import { Link } from "@/components/Link";
-import { Leaf } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SITE } from "@/config/site";
 
@@ -9,13 +8,40 @@ interface LogoProps {
   className?: string;
 }
 
+/**
+ * The JadeXpress mark — cream leaf on the deep-jade field.
+ *
+ * One artwork for the whole product: the favicon, the app icons and the
+ * manager app's launcher icon all come from `brand/jadexpress-mark.svg`.
+ */
+export function BrandMark({
+  size = 36,
+  className,
+}: {
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <img
+      src="/favicon.svg"
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      className={cn("shrink-0 rounded-[22%] shadow-elegant", className)}
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 export function Logo({ variant = "dark", className }: LogoProps) {
   const light = variant === "light";
   return (
     <Link to="/" className={cn("group flex items-center gap-2.5", className)}>
-      <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-elegant transition-transform group-hover:scale-105">
-        <Leaf className="size-5" />
-      </span>
+      <BrandMark
+        size={36}
+        className="transition-transform group-hover:scale-105"
+      />
       <span className="flex flex-col leading-none">
         <span
           className={cn(

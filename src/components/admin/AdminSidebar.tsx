@@ -18,7 +18,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Building2,
   Users,
   ArrowRightLeft,
   Menu,
@@ -26,6 +25,7 @@ import {
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { BrandMark } from "@/components/layout/Logo";
 
 const adminNav = [
   { to: "/admin/overview", label: "Overview", icon: LayoutGrid, end: true },
@@ -174,9 +174,7 @@ export function AdminSidebar() {
         </button>
 
         <div className="flex min-w-0 items-center gap-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-primary to-primary/80 text-primary-foreground">
-            <Building2 className="size-4" />
-          </span>
+          <BrandMark size={32} />
           <div className="min-w-0">
             <p className="truncate font-display text-sm font-semibold leading-tight text-foreground">
               {pageLabel}
@@ -207,9 +205,7 @@ export function AdminSidebar() {
 
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/50 px-4">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground">
-                <Building2 className="size-5" />
-              </span>
+              <BrandMark size={40} />
               <div>
                 <p className="font-display font-bold text-foreground leading-tight">JadeXpress</p>
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Enterprise Admin</p>
@@ -247,14 +243,10 @@ export function AdminSidebar() {
       >
         <div className="relative flex h-20 shrink-0 items-center border-b border-border/50 px-4">
           <div className="flex items-center gap-3 overflow-hidden">
-            <div
-              className={cn(
-                "grid shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-gold transition-all duration-300",
-                collapsed ? "mx-auto size-10" : "size-10",
-              )}
-            >
-              <Building2 className="size-5" />
-            </div>
+            <BrandMark
+              size={40}
+              className={cn("transition-all duration-300", collapsed && "mx-auto")}
+            />
             <AnimatePresence>
               {!collapsed && (
                 <motion.div
