@@ -68,6 +68,7 @@ export default function Profile() {
   const [showPinForm, setShowPinForm] = useState(false);
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [pinPassword, setPinPassword] = useState("");
   const [pinSaving, setPinSaving] = useState(false);
 
   // Password
@@ -81,6 +82,9 @@ export default function Profile() {
   const [deleting, setDeleting] = useState(false);
 
   const prefs = profile?.preferences ?? {};
+  // Staff sessions in the storefront hold staff tokens; their PIN and password
+  // live on staff_profile and are changed in the POS app, not here.
+  const isStaff = user?.type === "staff";
 
   useEffect(() => {
     if (profile) {
@@ -113,8 +117,12 @@ export default function Profile() {
       toast.error("PINs don't match.");
       return;
     }
+    if (!pinPassword) {
+      toast.error("Enter your account password to save the PIN.");
+      return;
+    }
     setPinSaving(true);
-    const { error } = await setPin(newPin);
+    const { error } = await setPin(newPin, pinPassword);
     setPinSaving(false);
     if (error) {
       toast.error(error);
@@ -125,6 +133,7 @@ export default function Profile() {
     );
     setNewPin("");
     setConfirmPin("");
+    setPinPassword("");
     setShowPinForm(false);
   };
 
@@ -196,6 +205,12 @@ export default function Profile() {
           </div>
         </div>
 
+        {isStaff ? (
+          <p className="mt-6 rounded-lg border border-border bg-secondary/30 p-4 text-sm text-muted-foreground">
+            This is a staff account. Your name, password and PIN are managed in the
+            JadeXpress POS app.
+          </p>
+        ) : (
         <form
           onSubmit={save}
           className="mt-6 grid max-w-2xl gap-4 sm:grid-cols-2"
@@ -229,6 +244,7 @@ export default function Profile() {
             </Button>
           </div>
         </form>
+        )}
       </div>
 
       {/* Security */}
@@ -247,6 +263,13 @@ export default function Profile() {
           </div>
         </div>
 
+        {isStaff ? (
+          <p className="mt-6 rounded-lg border border-border bg-secondary/30 p-4 text-sm text-muted-foreground">
+            You are signed in to the storefront with your staff account. Your password and
+            PIN belong to that account and are managed in the JadeXpress POS app.
+          </p>
+        ) : (
+          <>
         {/* PIN */}
         <div className="mt-6 flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-secondary/30 p-4">
           <div className="flex items-start gap-3">
@@ -284,6 +307,16 @@ export default function Profile() {
                 <PinField value={confirmPin} onChange={setConfirmPin} />
               </div>
             </div>
+            <div>
+              <Label className="mb-1.5 block text-sm font-medium">Account password</Label>
+              <Input
+                type="password"
+                value={pinPassword}
+                onChange={(e) => setPinPassword(e.target.value)}
+                placeholder="Required to save the PIN"
+                autoComplete="current-password"
+              />
+            </div>
             <div className="flex gap-2">
               <Button type="submit" size="sm" className="shadow-gold" disabled={pinSaving}>
                 {pinSaving ? "Saving…" : "Save PIN"}
@@ -296,6 +329,7 @@ export default function Profile() {
                   setShowPinForm(false);
                   setNewPin("");
                   setConfirmPin("");
+                  setPinPassword("");
                 }}
               >
                 Cancel
@@ -386,6 +420,8 @@ export default function Profile() {
               You'll be asked to sign in again after changing your password.
             </p>
           </form>
+        )}
+          </>
         )}
       </div>
 

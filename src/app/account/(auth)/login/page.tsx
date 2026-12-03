@@ -23,17 +23,22 @@ export default function Login() {
 
   const from = useSearchParams()?.get("from") ?? "/account";
 
+  // A staff email signs in here too, but a staff session has no customer
+  // orders — send them to the console instead of an empty account page.
+  const destination = (session?: "customer" | "staff") =>
+    session === "staff" && from === "/account" ? "/admin" : from;
+
   const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await signIn(email, password);
+    const { error, session } = await signIn(email, password);
     setLoading(false);
     if (error) {
       toast.error(error);
       return;
     }
     toast.success("Welcome back!");
-    navigate(from, { replace: true });
+    navigate(destination(session), { replace: true });
   };
 
   const submitPin = async (e: React.FormEvent) => {
@@ -47,7 +52,7 @@ export default function Login() {
       return;
     }
     setLoading(true);
-    const { error } = await signInWithPin(email.trim(), pin);
+    const { error, session } = await signInWithPin(email.trim(), pin);
     setLoading(false);
     if (error) {
       toast.error(error);
@@ -55,7 +60,7 @@ export default function Login() {
       return;
     }
     toast.success("Welcome back!");
-    navigate(from, { replace: true });
+    navigate(destination(session), { replace: true });
   };
 
   return (
@@ -133,8 +138,8 @@ export default function Login() {
               {loading ? "Signing in…" : "Sign in with PIN"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Set up a PIN from your account profile for faster sign-in next
-              time.
+              Customers create a PIN from Account → Profile. Staff PINs are set in
+              the JadeXpress POS app.
             </p>
           </form>
         </TabsContent>

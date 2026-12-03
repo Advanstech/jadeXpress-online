@@ -11,7 +11,7 @@
  *  - A new deploy bumps CACHE_VERSION; old caches are deleted on activate.
  */
 
-const CACHE_VERSION = "2026-12-01.1";
+const CACHE_VERSION = "2026-12-03.1";
 const PREFIX = "jadexpress-store";
 const SHELL = `${PREFIX}-shell-${CACHE_VERSION}`;
 const PAGES = `${PREFIX}-pages-${CACHE_VERSION}`;

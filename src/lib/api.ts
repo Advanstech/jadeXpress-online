@@ -207,6 +207,8 @@ export interface CustomerLoginResponse {
     phone: string | null;
     email: string | null;
     avatarUrl: string | null;
+    /** True once the customer has set a sign-in PIN from their profile. */
+    hasPin: boolean;
     role: string;
   };
 }

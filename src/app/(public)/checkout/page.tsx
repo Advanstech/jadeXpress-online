@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@/hooks/useNavigate";
 import {
+  AlertTriangle,
   CheckCircle2,
   CreditCard,
   Loader2,
@@ -137,8 +138,19 @@ export default function Checkout() {
   const [redirecting, setRedirecting] = useState(false);
   // Escape hatch if a blocker keeps the redirect from leaving the page.
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
+  // Set when the bank's pay page hands the shopper back after a cancel
+  // (`?payment=cancelled&order=…`), so an abandoned payment never looks like
+  // a successful order. Read from the URL on mount only — no SSR mismatch.
+  const [cancelledOrder, setCancelledOrder] = useState<string | null>(null);
 
   const defaultAddr = addresses?.find((a) => a.isDefault) ?? addresses?.[0];
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("payment") === "cancelled") {
+      setCancelledOrder(params.get("order") ?? "");
+    }
+  }, []);
 
   useEffect(() => {
     if (user || profile) {
@@ -531,6 +543,23 @@ export default function Checkout() {
       </section>
 
       <section className="container py-10">
+        {cancelledOrder !== null && (
+          <div className="mb-8 flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {cancelledOrder
+                  ? `Payment for order ${cancelledOrder} was not completed`
+                  : "Payment was not completed"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Nothing was charged and your cart is still here. Review it and pay
+                again whenever you&apos;re ready.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
           {/* Form */}
           <Reveal>

@@ -43,6 +43,8 @@ interface AuthUser {
 
 interface AuthResult {
   error: string | null;
+  /** Which kind of session the API resolved, so the caller can route. */
+  session?: "customer" | "staff";
 }
 
 interface AuthContextValue {
@@ -55,7 +57,7 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<AuthResult>;
   updateProfile: (data: Partial<Profile>) => Promise<AuthResult>;
-  setPin: (pin: string) => Promise<AuthResult>;
+  setPin: (pin: string, currentPassword: string) => Promise<AuthResult>;
   updatePreferences: (prefs: Record<string, boolean>) => Promise<AuthResult>;
   changePassword: (
     currentPassword: string,
@@ -121,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       full_name: buildFullName(customer.firstName, customer.lastName),
       phone: customer.phone,
       avatar_url: customer.avatarUrl,
-      has_pin: false,
+      has_pin: customer.hasPin === true,
       preferences: loadPreferences(customer.id),
       role: customer.role ?? "customer",
     });
@@ -147,53 +149,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      try {
-        const res = await apiRequest<CustomerLoginResponse>(
-          "POST",
-          "storefront/auth/login",
-          { email, password },
-          { skipAuth: true },
-        );
-        applyCustomer(res);
-        return { error: null };
-      } catch (e) {
-        const err = e as { status?: number; message?: string };
-        if (err?.status === 401) {
-          try {
-            const res = await apiRequest<StaffLoginResponse>(
-              "POST",
-              "auth/login",
-              { email, password },
-              { skipAuth: true },
-            );
-            applyStaff(res, email);
-            return { error: null };
-          } catch (e2) {
-            return { error: (e2 as Error).message ?? "Invalid email or password." };
-          }
-        }
-        return { error: err?.message ?? "Could not sign in." };
+  // One resolved sign-in: the API decides whether this email is a staff member
+  // or a customer (staff first) and answers with the matching session shape.
+  // The form never retries against the other endpoint, so a wrong password is
+  // reported as a wrong password instead of being masked by a second attempt.
+  const applySession = useCallback(
+    (res: CustomerLoginResponse | StaffLoginResponse, email: string) => {
+      if ("staff" in res) {
+        applyStaff(res, email);
+        return "staff" as const;
       }
+      applyCustomer(res);
+      return "customer" as const;
     },
     [applyCustomer, applyStaff],
   );
 
-  const signInWithPin = useCallback(async (email: string, pin: string) => {
-    try {
-      const res = await apiRequest<StaffLoginResponse>(
-        "POST",
-        "auth/pin-login",
-        { email: email.trim().toLowerCase(), pin },
-        { skipAuth: true },
-      );
-      applyStaff(res, email);
-      return { error: null };
-    } catch (e) {
-      return { error: (e as Error).message ?? "Invalid PIN." };
-    }
-  }, [applyStaff]);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const res = await apiRequest<CustomerLoginResponse | StaffLoginResponse>(
+          "POST",
+          "storefront/auth/login",
+          { email: email.trim().toLowerCase(), password },
+          { skipAuth: true },
+        );
+        const session = applySession(res, email.trim().toLowerCase());
+        return { error: null, session };
+      } catch (e) {
+        return { error: (e as Error).message ?? "Invalid email or password." };
+      }
+    },
+    [applySession],
+  );
+
+  const signInWithPin = useCallback(
+    async (email: string, pin: string) => {
+      try {
+        const res = await apiRequest<CustomerLoginResponse | StaffLoginResponse>(
+          "POST",
+          "storefront/auth/pin-login",
+          { email: email.trim().toLowerCase(), pin },
+          { skipAuth: true },
+        );
+        const session = applySession(res, email.trim().toLowerCase());
+        return { error: null, session };
+      } catch (e) {
+        return { error: (e as Error).message ?? "Invalid PIN." };
+      }
+    },
+    [applySession],
+  );
 
   const signUp = useCallback(
     async (name: string, email: string, password: string) => {
@@ -260,9 +266,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, profile],
   );
 
-  const setPin = useCallback(async (_pin: string) => {
-    return { error: "PIN management is not available for customer accounts." };
-  }, []);
+  const setPin = useCallback(
+    async (pin: string, currentPassword: string) => {
+      if (!user) return { error: "Not signed in." };
+      if (user.type === "staff") {
+        // Staff PINs live on staff_profile and are managed in the POS app.
+        return { error: "Staff PINs are managed in the POS app." };
+      }
+      try {
+        await api.put("storefront/auth/me/pin", { pin, currentPassword });
+        setProfile((p) => (p ? { ...p, has_pin: true } : p));
+        return { error: null };
+      } catch (e) {
+        return { error: (e as Error).message ?? "Could not save PIN." };
+      }
+    },
+    [user],
+  );
 
   const updatePreferences = useCallback(
     async (prefs: Record<string, boolean>) => {
