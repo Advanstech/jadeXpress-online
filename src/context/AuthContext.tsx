@@ -13,6 +13,7 @@ import { isAdminRole } from "@/config/site";
 import {
   api,
   apiRequest,
+  ApiError,
   clearTokens,
   getTokens,
   getUserEmail,
@@ -39,6 +40,18 @@ interface AuthUser {
   id: string;
   email: string;
   type: "customer" | "staff";
+}
+
+/** Shape returned by `GET storefront/auth/me` for either audience. */
+interface MeProfile {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  hasPin?: boolean;
+  role?: string | null;
 }
 
 interface AuthResult {
@@ -312,60 +325,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: "Account deletion is not available through the API." };
   }, []);
 
-  useEffect(() => {
+  // Used when another tab performed the rotation: this tab adopts the stored
+  // tokens and re-reads the profile instead of rotating a second time (the
+  // API reads a second presentation of the old token as theft).
+  const applyProfile = useCallback((me: MeProfile, type: "customer" | "staff") => {
+    const email = me.email ?? getUserEmail() ?? "";
+    setUserEmail(email);
+    setUser({ id: me.id, email, type });
+    setProfile({
+      id: me.id,
+      full_name: buildFullName(me.firstName, me.lastName),
+      phone: me.phone,
+      avatar_url: me.avatarUrl,
+      has_pin: me.hasPin === true,
+      preferences: loadPreferences(me.id),
+      role: me.role ?? (type === "customer" ? "customer" : null),
+    });
+  }, []);
+
+  // One renewal path for startup and the 10-minute timer. Only a 401/403 from
+  // the refresh endpoint ends the session: a dead network, a 5xx or a slow
+  // response used to sign the user out (the 10-second race made even a slow
+  // but successful renewal a logout), which is what shoppers on flaky data
+  // and staff on shop Wi-Fi were hitting.
+  const restoreSession = useCallback(async () => {
     const stored = getTokens();
     if (!stored) {
-      setLoading(false);
+      setUser(null);
+      setProfile(null);
       return;
     }
-    const email = getUserEmail() ?? "";
-
-    refreshSession(stored.refreshToken, stored.type)
-      .then((res) => {
-        if (stored.type === "customer") {
-          applyCustomer(res as CustomerLoginResponse);
-        } else {
-          applyStaff(res as StaffLoginResponse, email);
-        }
-      })
-      .catch(() => {
+    try {
+      const res = await refreshSession(stored.refreshToken, stored.type);
+      if (res) {
+        applySession(res, getUserEmail() ?? "");
+        return;
+      }
+      const me = await api.get<MeProfile>("storefront/auth/me");
+      applyProfile(me, stored.type);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         clearTokens();
         setUser(null);
         setProfile(null);
-      })
-      .finally(() => setLoading(false));
+      }
+      // Anything else: keep the tokens, the next request or tick retries.
+    }
+  }, [applySession, applyProfile]);
 
-    let isRefreshing = false;
+  useEffect(() => {
+    if (getTokens()) {
+      void restoreSession().finally(() => setLoading(false));
+    } else {
+      setLoading(false);
+    }
 
     const interval = setInterval(() => {
-      const s = getTokens();
-      if (!s || isRefreshing) return;
-      isRefreshing = true;
-      Promise.race([
-        refreshSession(s.refreshToken, s.type),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Refresh timeout')), 10000),
-        ),
-      ])
-        .then((res) => {
-          if (s.type === 'customer') {
-            applyCustomer(res as CustomerLoginResponse);
-          } else {
-            applyStaff(res as StaffLoginResponse, getUserEmail() ?? "");
-          }
-        })
-        .catch(() => {
-          clearTokens();
-          setUser(null);
-          setProfile(null);
-        })
-        .finally(() => {
-          isRefreshing = false;
-        });
+      // lib/api single-flights the rotation, so a slow renewal cannot overlap
+      // the next tick, and a second tab cannot rotate the same token twice.
+      if (getTokens()) void restoreSession();
     }, 10 * 60 * 1000);
 
     return () => clearInterval(interval);
-  }, [applyCustomer, applyStaff]);
+  }, [restoreSession]);
+
+  // A 401/403 from the refresh endpoint inside apiRequest clears the tokens
+  // and fires this event; bring this tab's UI back to the signed-out state.
+  useEffect(() => {
+    const onSessionEnded = () => {
+      setUser(null);
+      setProfile(null);
+    };
+    window.addEventListener("jx:session-ended", onSessionEnded);
+    return () => window.removeEventListener("jx:session-ended", onSessionEnded);
+  }, []);
 
   const value: AuthContextValue = {
     user,

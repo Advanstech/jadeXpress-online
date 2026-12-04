@@ -114,8 +114,58 @@ async function parseError(res: Response): Promise<ApiError> {
   return new ApiError(message, res.status);
 }
 
-let isRefreshing = false;
-let refreshPromise: Promise<unknown> | null = null;
+type LoginResponse = CustomerLoginResponse | StaffLoginResponse;
+
+// One rotation at a time, shared by every caller in the tab AND by other tabs
+// on the same origin. The API rotates the refresh token on each call, so two
+// tabs presenting the same token looks like theft — a staff session only
+// survives that because of the server's 60s grace. The lock plus the re-read
+// inside it lets the second tab adopt the first tab's tokens instead.
+let refreshPromise: Promise<LoginResponse | null> | null = null;
+
+async function rotateTokens(expectedRefreshToken: string): Promise<LoginResponse | null> {
+  const doRotate = async (): Promise<LoginResponse | null> => {
+    const current = getTokens();
+    if (!current) throw new ApiError("You have been signed out.", 401);
+    // Another tab rotated while we waited for the lock: nothing to do, the
+    // new tokens are already in storage. Null tells the caller to re-read.
+    if (current.refreshToken !== expectedRefreshToken) return null;
+
+    const endpoint = current.type === "customer" ? "storefront/auth/refresh" : "auth/refresh";
+    const res = await apiRequest<LoginResponse>(
+      "POST",
+      endpoint,
+      { refreshToken: current.refreshToken },
+      { skipAuth: true },
+    );
+    setTokens(res.accessToken, res.refreshToken, current.type);
+    return res;
+  };
+
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request("jx-auth-refresh", doRotate);
+  }
+  return doRotate();
+}
+
+/** Concurrent 401s (and the 10-minute renewal) share a single rotation. */
+function rotateTokensOnce(expectedRefreshToken: string): Promise<LoginResponse | null> {
+  if (!refreshPromise) {
+    refreshPromise = rotateTokens(expectedRefreshToken).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+/** Only an explicit 401/403 from the refresh endpoint ends the session. */
+function endSession() {
+  clearTokens();
+  if (typeof window !== "undefined") {
+    // The storage event does not fire in this tab — tell the AuthContext.
+    window.dispatchEvent(new Event("jx:session-ended"));
+  }
+}
 
 export async function apiRequest<T>(
   method: string,
@@ -159,18 +209,15 @@ export async function apiRequest<T>(
       const stored = getTokens();
       if (stored?.refreshToken) {
         try {
-          if (!isRefreshing) {
-            isRefreshing = true;
-            refreshPromise = refreshSession(stored.refreshToken, stored.type).finally(() => {
-              isRefreshing = false;
-              refreshPromise = null;
-            });
-          }
-          await refreshPromise;
+          await rotateTokensOnce(stored.refreshToken);
           // Retry original request with new token
           return apiRequest<T>(method, path, body, { skipAuth: false, isRetry: true });
-        } catch {
-          clearTokens();
+        } catch (error) {
+          // Offline, a 5xx or a timeout says nothing about the token's
+          // validity — keep the session and let the next request retry.
+          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+            endSession();
+          }
         }
       }
     }
@@ -231,18 +278,19 @@ export interface StaffLoginResponse {
   };
 }
 
-export async function refreshSession<T extends "customer" | "staff">(
+/**
+ * Renews the stored session, sharing one rotation across callers and tabs.
+ * Returns the login response when THIS caller performed the rotation, or null
+ * when another tab already did it — the caller then adopts the stored tokens
+ * and re-reads the profile instead of rotating a second time.
+ */
+export async function refreshSession(
   refreshToken: string,
-  type: T,
-): Promise<T extends "customer" ? CustomerLoginResponse : StaffLoginResponse> {
-  const endpoint = type === "customer" ? "storefront/auth/refresh" : "auth/refresh";
-  const res = await apiRequest<CustomerLoginResponse | StaffLoginResponse>("POST", endpoint, { refreshToken }, { skipAuth: true });
-  if (type === "customer") {
-    const r = res as CustomerLoginResponse;
-    setTokens(r.accessToken, r.refreshToken, "customer");
-    return r as T extends "customer" ? CustomerLoginResponse : StaffLoginResponse;
-  }
-  const r = res as StaffLoginResponse;
-  setTokens(r.accessToken, r.refreshToken, "staff");
-  return r as T extends "customer" ? CustomerLoginResponse : StaffLoginResponse;
+  type: "customer" | "staff",
+): Promise<LoginResponse | null> {
+  const stored = getTokens();
+  // A different session kind since the caller read it (another sign-in):
+  // adopt what is stored rather than rotating a token for the old account.
+  if (stored && stored.type !== type) return null;
+  return rotateTokensOnce(refreshToken);
 }
