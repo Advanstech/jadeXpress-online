@@ -45,20 +45,21 @@ export const NAV_LINKS = [
 ];
 
 /**
- * Brands shown in the homepage "partners" marquee. These are the labels the
- * shop stocks or partners with. The marquee also merges in every distinct
- * `brand` found on live products, so the strip stays in sync with the
- * catalogue — edit here to curate the look.
+ * Brands shown in the homepage marquee. These are labels the shop actually
+ * stocks — the marquee also merges in every distinct `brand` returned by the
+ * live catalogue, so the strip stays in sync with the shelves.
  */
 export const PARTNER_BRANDS = [
-  "Glow Lab",
-  "JadeXpress",
-  "VitaCure",
-  "Solé Skincare",
-  "Pure Roots",
-  "NutriGhana",
-  "Aurelia Beauty",
-  "Herbafrique",
+  "NOW Foods",
+  "21st Century",
+  "Garden of Life",
+  "La Roche-Posay",
+  "CeraVe",
+  "Cetaphil",
+  "Palmer's",
+  "Anua",
+  "Traditional Medicinals",
+  "Dr. Berg",
 ];
 
 /**
@@ -98,6 +99,22 @@ export const ADMIN_ROLES = ["owner", "super_admin", "admin", "manager", "supervi
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 export const isAdminRole = (role?: string | null) =>
   !!role && (ADMIN_ROLES as readonly string[]).includes(role);
+
+/**
+ * Storefront transaction visibility cut-off (matches the API's
+ * `canViewAllStaffWork`): supervisors and above see every transaction,
+ * everyone below only sees the orders they placed themselves.
+ */
+export const ALL_TRANSACTIONS_ROLES = [
+  "owner",
+  "super_admin",
+  "admin",
+  "manager",
+  "head_pharmacist",
+  "supervisor",
+] as const;
+export const canViewAllTransactions = (role?: string | null) =>
+  !!role && (ALL_TRANSACTIONS_ROLES as readonly string[]).includes(role.toLowerCase());
 
 /**
  * Google Maps PUBLIC key — restrict it to your domain in the Google Cloud

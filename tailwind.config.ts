@@ -21,7 +21,7 @@ export default {
 		extend: {
 			fontFamily: {
 				display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'],
-				sans: ['Inter', 'system-ui', 'sans-serif'],
+				sans: ['Manrope', 'Inter', 'system-ui', 'sans-serif'],
 			},
 			colors: {
 				border: 'hsl(var(--border))',
@@ -66,7 +66,13 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
-				}
+				},
+				/* Ghanaian accent palette */
+				jade: 'hsl(var(--jade))',
+				'jade-light': 'hsl(var(--jade-light))',
+				clay: 'hsl(var(--clay))',
+				cocoa: 'hsl(var(--cocoa))',
+				sand: 'hsl(var(--sand))'
 			},
 			borderRadius: {
 				lg: 'var(--radius)',

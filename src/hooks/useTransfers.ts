@@ -73,7 +73,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 export function useCreateTransfer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: {
+      fromStoreId: string;
+      toStoreId: string;
+      notes?: string;
+      items: { productId: string; quantityRequested: number; unitCostPesewas: number }[];
+    }) => {
       return api.post("inventory/transfers", data);
     },
     onSuccess: () => {

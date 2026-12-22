@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { GOOGLE_MAPS_API_KEY } from "@/config/site";
+import { GHANA_REGIONS, GOOGLE_MAPS_API_KEY } from "@/config/site";
 
 export interface AddressSuggestion {
   label: string;
@@ -10,6 +10,8 @@ export interface AddressSuggestion {
   country: string;
   lat: string;
   lon: string;
+  /** GhanaPost GPS code, e.g. GD-110-6313, when the source includes it. */
+  digitalAddress?: string;
   /** Present for Google suggestions whose address details aren't fetched yet. */
   placeId?: string;
 }
@@ -28,7 +30,32 @@ interface NominatimAddress {
   county?: string;
   state?: string;
   region?: string;
+  postcode?: string;
   country?: string;
+}
+
+// GhanaPost GPS codes look like GA-123-4567 or GD-110-6313.
+const GHANA_POST_GPS_RE = /\b[A-Z]{2}-\d{3,4}-\d{4}\b/i;
+
+/** Pull a GhanaPost GPS code out of a postcode or formatted address label. */
+export function extractGhanaPostGps(
+  ...values: Array<string | null | undefined>
+): string | undefined {
+  for (const value of values) {
+    const match = value?.match(GHANA_POST_GPS_RE);
+    if (match) return match[0].toUpperCase();
+  }
+  return undefined;
+}
+
+/** Match provider labels ("Greater Accra Region") to our select options. */
+function normalizeRegion(value: string | undefined): string {
+  if (!value) return "";
+  const stripped = value.replace(/\s+region$/i, "").trim();
+  return (
+    GHANA_REGIONS.find((r) => r.toLowerCase() === stripped.toLowerCase()) ??
+    value
+  );
 }
 
 interface NominatimResult {
@@ -46,8 +73,9 @@ function parseSuggestion(item: NominatimResult): AddressSuggestion {
     a.suburb ||
     "";
   const city = a.city || a.town || a.village || a.municipality || a.county || "";
-  const region = a.state || a.region || "";
+  const region = normalizeRegion(a.state || a.region);
   const country = a.country || "";
+  const digitalAddress = extractGhanaPostGps(a.postcode, item.display_name);
   return {
     label: item.display_name,
     street,
@@ -56,6 +84,7 @@ function parseSuggestion(item: NominatimResult): AddressSuggestion {
     country,
     lat: item.lat,
     lon: item.lon,
+    ...(digitalAddress ? { digitalAddress } : {}),
   };
 }
 
@@ -90,16 +119,21 @@ async function fetchGoogleSuggestions(
     : [];
   return suggestions
     .filter((s) => s.placePrediction?.placeId)
-    .map((s) => ({
-      label: s.placePrediction!.text?.text ?? "",
-      street: "",
-      city: "",
-      region: "",
-      country: "",
-      lat: "",
-      lon: "",
-      placeId: s.placePrediction!.placeId,
-    }));
+    .map((s) => {
+      const label = s.placePrediction!.text?.text ?? "";
+      const digitalAddress = extractGhanaPostGps(label);
+      return {
+        label,
+        street: "",
+        city: "",
+        region: "",
+        country: "",
+        lat: "",
+        lon: "",
+        ...(digitalAddress ? { digitalAddress } : {}),
+        placeId: s.placePrediction!.placeId,
+      };
+    });
 }
 
 interface GoogleAddressComponent {
@@ -143,15 +177,22 @@ export async function resolveAddressSuggestion(
       find("locality") ||
       find("postal_town") ||
       find("administrative_area_level_2");
+    const digitalAddress =
+      extractGhanaPostGps(
+        find("postal_code"),
+        json.formattedAddress,
+        suggestion.label,
+      ) ?? suggestion.digitalAddress;
     return {
       ...suggestion,
       label: json.formattedAddress || suggestion.label,
       street,
       city,
-      region: find("administrative_area_level_1"),
+      region: normalizeRegion(find("administrative_area_level_1")),
       country: find("country"),
       lat: json.location ? String(json.location.latitude) : "",
       lon: json.location ? String(json.location.longitude) : "",
+      ...(digitalAddress ? { digitalAddress } : {}),
     };
   } catch {
     return suggestion;

@@ -6,6 +6,8 @@ import { SITE } from "@/config/site";
 interface LogoProps {
   variant?: "dark" | "light";
   className?: string;
+  /** Hide the tagline on narrow screens so the mark stays on one line. */
+  compact?: boolean;
 }
 
 /**
@@ -34,7 +36,7 @@ export function BrandMark({
   );
 }
 
-export function Logo({ variant = "dark", className }: LogoProps) {
+export function Logo({ variant = "dark", className, compact = false }: LogoProps) {
   const light = variant === "light";
   return (
     <Link to="/" className={cn("group flex items-center gap-2.5", className)}>
@@ -55,6 +57,7 @@ export function Logo({ variant = "dark", className }: LogoProps) {
           className={cn(
             "mt-0.5 text-[10px] font-medium uppercase tracking-[0.16em]",
             light ? "text-primary-foreground/70" : "text-muted-foreground",
+            compact && "hidden sm:block",
           )}
         >
           {SITE.tagline}

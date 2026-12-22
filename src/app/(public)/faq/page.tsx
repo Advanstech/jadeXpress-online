@@ -8,11 +8,15 @@ import { Button } from "@/components/ui/button";
 const faqs = [
   {
     q: "How do I place an order?",
-    a: "Browse the shop, add products to your cart, then head to checkout. Enter your delivery details and complete payment by card or Mobile Money. You'll get an order number to track your delivery anytime.",
+    a: "Browse the shop, add products to your cart, then head to checkout. Enter your delivery details and pay by Visa card on Stanbic Bank's secure page. You'll get an order number to track your delivery anytime.",
   },
   {
     q: "Which payment methods do you accept?",
-    a: "We accept cards and Mobile Money (MTN MoMo, Vodafone Cash and AirtelTigo) via Paystack, settled in Ghana Cedis (GHS). International cards are also welcome.",
+    a: "We accept Visa debit and credit cards through Stanbic Bank Ghana (N-Genius), settled in Ghana Cedis (GHS). Mobile Money (MTN MoMo, Telecel Cash and AT Money) is being switched on by the bank — the option will appear at checkout as soon as it is live.",
+  },
+  {
+    q: "Do you have a physical shop?",
+    a: "Yes — visit us in Accra at Dzorwulu (Dzorwulu Cres) or Israel Park. We're open Monday to Saturday, 8:00am to 8:00pm. You can also reach us on WhatsApp or call +233 20 404 7814 before you come.",
   },
   {
     q: "How long does delivery take?",

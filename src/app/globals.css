@@ -4,55 +4,62 @@
 
 @layer base {
   :root {
-    /* Warm cream canvas */
-    --background: 38 35% 96%;
-    --foreground: 160 25% 12%;
+    /* Warm cream canvas — the "paper" of the apothecary */
+    --background: 40 36% 96%;
+    --foreground: 156 26% 12%;
 
-    --card: 40 40% 99%;
-    --card-foreground: 160 25% 12%;
+    --card: 40 42% 99%;
+    --card-foreground: 156 26% 12%;
 
-    --popover: 40 40% 99%;
-    --popover-foreground: 160 25% 12%;
+    --popover: 40 42% 99%;
+    --popover-foreground: 156 26% 12%;
 
-    /* Deep forest green */
-    --primary: 158 45% 17%;
-    --primary-foreground: 38 35% 96%;
+    /* Deep jade green — the JadeXpress brand field */
+    --primary: 152 48% 20%;
+    --primary-foreground: 40 36% 96%;
 
-    /* Soft cream-sage surface */
-    --secondary: 150 15% 93%;
-    --secondary-foreground: 158 45% 17%;
+    /* Soft sage-cream surface */
+    --secondary: 145 20% 93%;
+    --secondary-foreground: 152 48% 20%;
 
-    --muted: 150 14% 92%;
-    --muted-foreground: 150 11% 40%;
+    --muted: 145 16% 92%;
+    --muted-foreground: 155 10% 38%;
 
-    /* Gold / mustard accent — used for badges, borders, icons, labels */
-    --accent: 42 70% 50%;
-    --accent-foreground: 158 45% 17%;
+    /* Brass / gold accent — badges, borders, labels */
+    --accent: 41 64% 48%;
+    --accent-foreground: 156 30% 13%;
 
     --destructive: 0 72% 50%;
-    --destructive-foreground: 40 40% 99%;
+    --destructive-foreground: 40 42% 99%;
 
-    --border: 38 20% 87%;
-    --input: 38 20% 87%;
-    --ring: 158 45% 17%;
+    --border: 38 22% 86%;
+    --input: 38 22% 86%;
+    --ring: 152 48% 20%;
 
-    --radius: 0.75rem;
+    /* Ghanaian accent palette: clay terracotta + cocoa + sand */
+    --jade: 152 48% 20%;
+    --jade-light: 152 34% 34%;
+    --clay: 16 56% 50%;
+    --cocoa: 24 38% 22%;
+    --sand: 38 34% 90%;
+
+    --radius: 0.875rem;
 
     /* Custom premium tokens */
-    --gradient-hero: linear-gradient(135deg, hsl(158 45% 17%), hsl(160 52% 9%));
-    --gradient-gold: linear-gradient(135deg, hsl(42 74% 52%), hsl(36 78% 44%));
-    --shadow-elegant: 0 10px 32px -12px hsl(158 45% 17% / 0.28);
-    --shadow-gold: 0 10px 32px -8px hsl(42 70% 50% / 0.40);
-    --shadow-soft: 0 4px 16px -6px hsl(158 45% 17% / 0.16);
+    --gradient-hero: linear-gradient(135deg, hsl(152 48% 20%), hsl(156 52% 10%));
+    --gradient-gold: linear-gradient(135deg, hsl(41 68% 52%), hsl(36 74% 42%));
+    --shadow-elegant: 0 14px 38px -16px hsl(152 48% 20% / 0.32);
+    --shadow-gold: 0 10px 30px -10px hsl(41 64% 48% / 0.45);
+    --shadow-soft: 0 4px 16px -6px hsl(152 48% 20% / 0.14);
 
-    --sidebar-background: 40 40% 99%;
-    --sidebar-foreground: 160 25% 12%;
-    --sidebar-primary: 158 45% 17%;
-    --sidebar-primary-foreground: 38 35% 96%;
-    --sidebar-accent: 150 15% 93%;
-    --sidebar-accent-foreground: 158 45% 17%;
-    --sidebar-border: 38 20% 87%;
-    --sidebar-ring: 158 45% 17%;
+    --sidebar-background: 40 42% 99%;
+    --sidebar-foreground: 156 26% 12%;
+    --sidebar-primary: 152 48% 20%;
+    --sidebar-primary-foreground: 40 36% 96%;
+    --sidebar-accent: 145 20% 93%;
+    --sidebar-accent-foreground: 152 48% 20%;
+    --sidebar-border: 38 22% 86%;
+    --sidebar-ring: 152 48% 20%;
   }
 
   .dark {
@@ -104,6 +111,29 @@
 @layer base {
   * {
     @apply border-border;
+  }
+
+  @keyframes jx-pin-shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-6px);
+    }
+    40% {
+      transform: translateX(6px);
+    }
+    60% {
+      transform: translateX(-4px);
+    }
+    80% {
+      transform: translateX(4px);
+    }
+  }
+
+  .animate-jx-pin-shake {
+    animation: jx-pin-shake 0.4s ease-in-out;
   }
 
   html {
@@ -162,6 +192,44 @@
     width: 3rem;
     background: hsl(var(--accent));
     border-radius: 999px;
+  }
+
+  /* Woven kente-inspired stripe — jade, brass, clay and cocoa bands.
+     Used sparingly as an edge accent to root the UI in Ghana. */
+  .kente-stripe {
+    background-image: repeating-linear-gradient(
+      90deg,
+      hsl(var(--primary)) 0px,
+      hsl(var(--primary)) 18px,
+      hsl(var(--accent)) 18px,
+      hsl(var(--accent)) 30px,
+      hsl(var(--clay)) 30px,
+      hsl(var(--clay)) 40px,
+      hsl(var(--cocoa)) 40px,
+      hsl(var(--cocoa)) 44px,
+      hsl(var(--accent)) 44px,
+      hsl(var(--accent)) 52px,
+      hsl(var(--primary)) 52px,
+      hsl(var(--primary)) 70px
+    );
+  }
+
+  /* Subtle dot grid inspired by Adinkra stamped cloth */
+  .dot-grid {
+    background-image: radial-gradient(hsl(var(--primary) / 0.16) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .text-balance {
+    text-wrap: balance;
   }
 }
 

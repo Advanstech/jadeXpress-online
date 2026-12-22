@@ -12,7 +12,6 @@ export const dynamic = "force-dynamic";
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const isHome = pathname === "/";
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -21,7 +20,8 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
-      <main className={isHome ? "" : "pt-16 md:pt-20"}>
+      {/* Fixed announcement bar (36px) + header (64px / 80px) */}
+      <main className="pt-[100px] md:pt-[116px]">
         <motion.div
           key={pathname}
           initial={{ opacity: 0 }}

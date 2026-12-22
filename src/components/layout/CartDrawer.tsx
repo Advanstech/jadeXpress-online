@@ -215,7 +215,7 @@ export function CartDrawer() {
               {/* Trust Badge */}
               <p className="mt-3 text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1.5">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                Secure Checkout • MoMo & Card Payments
+                Secure checkout · Visa cards via Stanbic Bank
               </p>
             </div>
           </>

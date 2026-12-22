@@ -106,8 +106,8 @@ export function useConcierge() {
             });
           }
         }, 15);
-      } catch (err: any) {
-        console.warn("[Concierge API Error]", err?.message);
+      } catch (err) {
+        console.warn("[Concierge API Error]", err instanceof Error ? err.message : err);
         const fallbackAnswer =
           "We offer 100% authentic vitamins, skincare, and supplements with 2–6hr express delivery in Accra and next-day shipping across Ghana. You can also chat directly with our licensed pharmacist on WhatsApp at +233 20 404 7814.";
 

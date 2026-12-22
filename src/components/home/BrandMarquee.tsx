@@ -96,7 +96,7 @@ export function BrandMarquee() {
             className="gold-rule mx-auto mt-10"
           />
           <p className="mt-4 text-center text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            New partners added every season
+            Stocked in our Accra shops — sealed and genuine
           </p>
         </Reveal>
       </div>

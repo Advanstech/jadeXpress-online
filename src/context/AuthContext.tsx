@@ -111,9 +111,9 @@ function buildFullName(firstName: string, lastName: string | null) {
 }
 
 function splitName(fullName: string) {
-  const parts = fullName.trim().split(/\s+/);
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
   const firstName = parts[0] ?? "";
-  const lastName = parts.slice(1).join(" ") || firstName;
+  const lastName = parts.slice(1).join(" ");
   return { firstName, lastName };
 }
 
@@ -221,7 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const res = await apiRequest<CustomerLoginResponse>(
           "POST",
           "storefront/auth/register",
-          { firstName, lastName, email, password },
+          { firstName, lastName: lastName || firstName, email, password },
           { skipAuth: true },
         );
         applyCustomer(res);
@@ -255,6 +255,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(
     async (data: Partial<Profile>) => {
       if (!user || !profile) return { error: "Not signed in." };
+      if (user.type === "staff") {
+        return { error: "Staff profiles are managed in the POS app." };
+      }
       const { firstName, lastName } = splitName(data.full_name ?? profile.full_name ?? "");
       const payload = {
         firstName,

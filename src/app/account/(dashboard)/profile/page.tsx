@@ -8,15 +8,18 @@ import {
   Lock,
   LogOut,
   Mail,
-  Phone,
+  MapPin,
   ShieldCheck,
   Trash2,
+  Truck,
   User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { InitialsAvatar } from "@/components/InitialsAvatar";
 import { PinField } from "@/components/PinField";
+import { AddressBook } from "@/components/account/AddressBook";
+import { useLocalDeliveryContact } from "@/hooks/useLocalDeliveryContact";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,6 +88,15 @@ export default function Profile() {
   // Staff sessions in the storefront hold staff tokens; their PIN and password
   // live on staff_profile and are changed in the POS app, not here.
   const isStaff = user?.type === "staff";
+  const { contact: localContact, saveContact } = useLocalDeliveryContact(
+    isStaff ? user?.id : undefined,
+  );
+
+  // Checkout contact for staff, stored on this device (POS staff profile is
+  // left untouched).
+  const [deliveryName, setDeliveryName] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
+  const [deliverySaving, setDeliverySaving] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -92,6 +104,27 @@ export default function Profile() {
       setPhone(profile.phone ?? "");
     }
   }, [profile]);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    setDeliveryName(localContact?.recipientName ?? profile?.full_name ?? "");
+    setDeliveryPhone(localContact?.phone ?? profile?.phone ?? "");
+  }, [isStaff, localContact, profile]);
+
+  const saveDeliveryDetails = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deliveryName.trim() || !deliveryPhone.trim()) {
+      toast.error("Enter the delivery name and phone number.");
+      return;
+    }
+    setDeliverySaving(true);
+    saveContact({
+      recipientName: deliveryName.trim(),
+      phone: deliveryPhone.trim(),
+    });
+    setDeliverySaving(false);
+    toast.success("Delivery details saved.");
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,6 +280,77 @@ export default function Profile() {
         )}
       </div>
 
+      {/* Staff delivery details (device-local, prefills storefront checkout) */}
+      {isStaff && (
+        <div className="rounded-lg border border-border bg-card p-6 shadow-soft">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+              <Truck className="size-5" />
+            </span>
+            <div>
+              <p className="font-display text-base font-semibold text-foreground">
+                Delivery details
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Used to pre-fill storefront checkout on this device. Your POS
+                staff profile, password and PIN are unchanged.
+              </p>
+            </div>
+          </div>
+          <form
+            onSubmit={saveDeliveryDetails}
+            className="mt-6 grid max-w-2xl gap-4 sm:grid-cols-2"
+          >
+            <div>
+              <Label className="mb-1.5 block text-sm font-medium">
+                Recipient name
+              </Label>
+              <Input
+                value={deliveryName}
+                onChange={(e) => setDeliveryName(e.target.value)}
+                placeholder="Name for deliveries"
+              />
+            </div>
+            <div>
+              <Label className="mb-1.5 block text-sm font-medium">Phone</Label>
+              <Input
+                value={deliveryPhone}
+                onChange={(e) => setDeliveryPhone(e.target.value)}
+                placeholder="e.g. 024 000 0000"
+                inputMode="tel"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" className="shadow-gold" disabled={deliverySaving}>
+                {deliverySaving ? "Saving…" : "Save delivery details"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delivery addresses — editable from profile settings */}
+      <div className="rounded-lg border border-border bg-card p-6 shadow-soft">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+            <MapPin className="size-5" />
+          </span>
+          <div>
+            <p className="font-display text-base font-semibold text-foreground">
+              Delivery addresses
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {isStaff
+                ? "Saved on this device and used to pre-fill storefront checkout."
+                : "Used to fill checkout automatically. Add, edit or set a default address."}
+            </p>
+          </div>
+        </div>
+        <div className="mt-6">
+          <AddressBook />
+        </div>
+      </div>
+
       {/* Security */}
       <div className="rounded-lg border border-border bg-card p-6 shadow-soft">
         <div className="flex items-center gap-3">
@@ -304,9 +408,16 @@ export default function Profile() {
               </div>
               <div>
                 <Label className="mb-2 block text-sm font-medium">Confirm PIN</Label>
-                <PinField value={confirmPin} onChange={setConfirmPin} />
+                <PinField
+                  value={confirmPin}
+                  onChange={setConfirmPin}
+                  suggestedLength={newPin.length > 4 ? 6 : 4}
+                />
               </div>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Choose a 4-digit PIN, or keep typing to set a 6-digit PIN.
+            </p>
             <div>
               <Label className="mb-1.5 block text-sm font-medium">Account password</Label>
               <Input

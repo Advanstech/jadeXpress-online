@@ -22,6 +22,9 @@ import {
   ArrowRightLeft,
   Menu,
   X,
+  ShoppingBag,
+  Package,
+  UserCog,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -29,11 +32,14 @@ import { BrandMark } from "@/components/layout/Logo";
 
 const adminNav = [
   { to: "/admin/overview", label: "Overview", icon: LayoutGrid, end: true },
+  { to: "/admin/orders", label: "Transactions", icon: ShoppingBag, end: false },
   { to: "/admin/sales", label: "Sales & Analytics", icon: TrendingUp, end: false },
+  { to: "/admin/products", label: "Products", icon: Package, end: false },
   { to: "/admin/inventory", label: "Inventory Mgmt", icon: PackageSearch, end: true },
   { to: "/admin/inventory/transfers", label: "Stock Transfers", icon: ArrowRightLeft, end: false },
-  { to: "/admin/accounting", label: "Accounting", icon: Wallet, end: false },
   { to: "/admin/customers", label: "Customers", icon: Users, end: false },
+  { to: "/admin/users", label: "Users & Staff", icon: UserCog, end: false },
+  { to: "/admin/accounting", label: "Accounting", icon: Wallet, end: false },
   { to: "/admin/messages", label: "Support Inbox", icon: MessageSquare, end: false, badge: "unread" },
   { to: "/admin/crm", label: "AI CRM", icon: Sparkles, end: false },
 ];
@@ -41,9 +47,15 @@ const adminNav = [
 /** Pages reachable from inside the console but not listed in the rail. */
 const extraPageTitles: Record<string, string> = {
   "/admin": "Dashboard",
-  "/admin/orders": "Orders",
-  "/admin/products": "Products",
 };
+
+function titleForPath(pathname: string): string | undefined {
+  if (extraPageTitles[pathname]) return extraPageTitles[pathname];
+  if (/^\/admin\/orders\/[^/]+/.test(pathname)) return "Order Details";
+  if (/^\/admin\/products\/[^/]+/.test(pathname)) return "Product Details";
+  if (/^\/admin\/customers\/[^/]+/.test(pathname)) return "Customer 360";
+  return undefined;
+}
 
 /** The one nav list, rendered by both the desktop rail and the phone drawer. */
 function SidebarNav({
@@ -157,7 +169,7 @@ export function AdminSidebar() {
     .sort((a, b) => b.to.length - a.to.length)[0];
   // The order/product pages live one level off the rail; without this the bar
   // just said "Admin" on them.
-  const pageLabel = currentPage?.label ?? extraPageTitles[pathname] ?? "Admin";
+  const pageLabel = titleForPath(pathname) ?? currentPage?.label ?? "Admin";
 
   return (
     <TooltipProvider delayDuration={0}>

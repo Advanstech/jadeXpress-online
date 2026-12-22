@@ -7,8 +7,8 @@ import { CategoryShowcase } from "@/components/home/CategoryShowcase";
 import { FeaturedProducts } from "@/components/home/FeaturedProducts";
 import { BrandStory } from "@/components/home/BrandStory";
 import { TrustBadges } from "@/components/home/TrustBadges";
-import { Testimonials } from "@/components/home/Testimonials";
-import { Newsletter } from "@/components/home/Newsletter";
+import { VisitUs } from "@/components/home/VisitUs";
+import { ContactBand } from "@/components/home/ContactBand";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/motion/Reveal";
 import { useCategories } from "@/hooks/useCategories";
@@ -23,10 +23,10 @@ export default function Home() {
       <BrandMarquee />
       <TrustBadges />
       {isLoading || !categories ? (
-        <section className="bg-background py-20 md:py-28">
-          <div className="container grid gap-6 md:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-[4/3] w-full rounded-lg" />
+        <section className="bg-background py-20 md:py-24">
+          <div className="container grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} className="aspect-[4/5] w-full rounded-[1.5rem]" />
             ))}
           </div>
         </section>
@@ -37,8 +37,9 @@ export default function Home() {
       <BrandStory />
 
       {/* Wellness quiz CTA */}
-      <section className="bg-primary py-14 text-primary-foreground">
-        <div className="container">
+      <section className="relative overflow-hidden bg-primary py-14 text-primary-foreground">
+        <div className="dot-grid pointer-events-none absolute inset-0 opacity-20" />
+        <div className="container relative">
           <Reveal className="flex flex-col items-center gap-5 text-center md:flex-row md:justify-between md:text-left">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em]">
@@ -63,8 +64,8 @@ export default function Home() {
         </div>
       </section>
 
-      <Testimonials />
-      <Newsletter />
+      <VisitUs />
+      <ContactBand />
     </>
   );
 }

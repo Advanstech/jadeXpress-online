@@ -42,8 +42,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
       await approveTransfer({ id: resolvedParams.id, notes });
       toast.success("Transfer approved successfully. Stock has been synchronized.");
       router.push("/admin/inventory/transfers");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to approve transfer.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to approve transfer.");
     }
   };
 
@@ -52,8 +52,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
       await rejectTransfer({ id: resolvedParams.id, notes });
       toast.success("Transfer request rejected.");
       router.push("/admin/inventory/transfers");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to reject transfer.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to reject transfer.");
     }
   };
 

@@ -139,6 +139,8 @@ export interface Order {
   id: string;
   orderNumber: string;
   email: string;
+  customerId?: string | null;
+  storeId?: string | null;
   items: OrderItem[];
   subtotal: number;
   shippingFee: number;

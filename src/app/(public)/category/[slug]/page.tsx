@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Reveal } from "@/components/motion/Reveal";
+import { getCategoryArt } from "@/lib/category-art";
 import { cn } from "@/lib/utils";
 
 const sortOptions: { value: ProductSort; label: string }[] = [
@@ -98,47 +99,61 @@ export default function CategoryPage() {
 
   const displayCategoryName = category?.name || (resolvedSlug ? resolvedSlug.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()) : "Category");
   const displayTagline = category?.tagline || "Curated premium wellness & body care collection";
-  const displayImage = category?.image || `/categories/${resolvedSlug}.jpg`;
+  const art = getCategoryArt(resolvedSlug);
 
   return (
     <>
-      <section className="relative overflow-hidden bg-primary text-primary-foreground">
-        {displayImage ? (
-          <img
-            src={displayImage}
-            alt={displayCategoryName}
-            crossOrigin="anonymous"
-            className="absolute inset-0 size-full object-cover opacity-35"
-          />
-        ) : (
-          <div className="absolute inset-0 size-full bg-primary/40" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/90 to-primary/60" />
-        <div className="container relative z-10 py-14 md:py-20">
+      <section className="relative overflow-hidden border-b border-border bg-card">
+        <div className="kente-stripe absolute inset-x-0 top-0 h-1.5" />
+        <div className="dot-grid pointer-events-none absolute inset-0 opacity-40" />
+        <div className="container relative grid items-center gap-8 py-10 md:grid-cols-[1.2fr_1fr] md:py-14">
           <Reveal>
-            <nav className="flex items-center gap-1 text-xs text-primary-foreground/70">
-              <Link to="/" className="hover:text-primary-foreground">Home</Link>
+            <nav className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Link to="/" className="hover:text-primary">Home</Link>
               <ChevronRight className="size-3" />
-              <Link to="/shop" className="hover:text-primary-foreground">Shop</Link>
+              <Link to="/shop" className="hover:text-primary">Shop</Link>
               <ChevronRight className="size-3" />
-              <span className="text-primary-foreground">{displayCategoryName}</span>
+              <span className="text-foreground">{displayCategoryName}</span>
             </nav>
-            <span className="mt-4 inline-block eyebrow">{displayTagline}</span>
-            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight md:text-5xl">
+            <span
+              className="mt-5 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+              style={{ backgroundColor: art.tint, color: art.ink }}
+            >
+              {art.kicker}
+            </span>
+            <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
               {catLoading ? "…" : displayCategoryName}
             </h1>
-            {category?.description && (
-              <p className="mt-3 max-w-xl text-primary-foreground/80">
-                {category.description}
+            <p className="mt-3 max-w-xl text-muted-foreground">
+              {category?.description || displayTagline}
+            </p>
+            {!isLoading && (
+              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                {total} {total === 1 ? "product" : "products"} on this shelf
               </p>
             )}
+          </Reveal>
+
+          <Reveal delay={0.08} className="hidden md:block">
+            <div
+              className="relative mx-auto flex aspect-[4/3] w-full max-w-[340px] items-center justify-center overflow-hidden rounded-[2rem] border border-border/60 shadow-elegant"
+              style={{ backgroundColor: art.tint }}
+            >
+              <div className="dot-grid absolute inset-0 opacity-40" />
+              <img
+                src={art.image}
+                alt=""
+                aria-hidden="true"
+                className="relative z-10 h-[120%] w-auto max-w-[80%] object-contain p-4 mix-blend-multiply"
+              />
+            </div>
           </Reveal>
         </div>
       </section>
 
       {/* Category Pills Strip */}
-      <div className="border-b border-border bg-card/60 backdrop-blur-md">
-        <div className="container flex gap-2 overflow-x-auto py-3 no-scrollbar">
+      <div className="border-b border-border bg-background">
+        <div className="container flex gap-2 overflow-x-auto py-3 no-scrollbar lg:flex-wrap lg:overflow-visible">
           {(categories ?? []).map((cat) => {
             const isActive = cat.slug === resolvedSlug || cat.slug === rawSlug;
             return (
@@ -149,7 +164,7 @@ export default function CategoryPage() {
                   "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all",
                   isActive
                     ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-secondary/70 text-foreground/70 hover:bg-secondary hover:text-foreground"
+                    : "border border-border bg-card text-foreground/70 hover:border-primary/40 hover:text-foreground"
                 )}
               >
                 {cat.name}
@@ -168,14 +183,14 @@ export default function CategoryPage() {
                 placeholder={`Search ${displayCategoryName}…`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="h-11 rounded-full border-border bg-card pl-9"
               />
             </div>
             <Select
               value={sort}
               onValueChange={(v) => setSort(v as ProductSort)}
             >
-              <SelectTrigger className="w-full sm:w-[180px]">
+              <SelectTrigger className="h-11 w-full rounded-full border-border bg-card sm:w-[190px]">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>

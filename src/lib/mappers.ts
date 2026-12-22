@@ -1,5 +1,5 @@
 import type { Category, CategorySlug, Product } from "@/types";
-import { getProductRatingSummary } from "./reviews";
+import { getCategoryArt } from "./category-art";
 
 export interface ApiProduct {
   id: string;
@@ -47,14 +47,6 @@ export function mapApiProduct(p: ApiProduct): Product {
     p.shortDescription ||
     (rawDescription.length > 120 ? `${rawDescription.slice(0, 117)}…` : rawDescription);
 
-  const { rating, reviewCount } = getProductRatingSummary(
-    p.id,
-    Number(p.rating ?? 0),
-    p.reviewCount ?? 0,
-    p.name,
-    p.categorySlug || p.categoryName || "",
-  );
-
   return {
     id: p.id,
     slug: p.slug ?? "",
@@ -72,8 +64,10 @@ export function mapApiProduct(p: ApiProduct): Product {
       p.compareAtPricePesewas != null ? p.compareAtPricePesewas / 100 : null,
     sku: p.sku,
     stock: p.quantity ?? p.stockLevel ?? 0,
-    rating,
-    reviewCount,
+    // Only ever report ratings the backend actually has — never synthesise
+    // stars or review counts for a product nobody has reviewed yet.
+    rating: Number(p.rating ?? 0),
+    reviewCount: Number(p.reviewCount ?? 0),
     images,
     shortDescription,
     description: rawDescription,
@@ -105,7 +99,9 @@ export function mapApiCategory(c: ApiCategory): Category {
     name: c.name,
     tagline: c.tagline ?? "",
     description: c.description ?? "",
-    image: c.imageUrl || `/categories/${c.slug}.jpg`,
+    // Depict every collection with a real product from our shelf instead of
+    // the stock/AI category photos (which carry invented brand names).
+    image: getCategoryArt(c.slug).image,
     sortOrder: c.sortOrder ?? 0,
   };
 }

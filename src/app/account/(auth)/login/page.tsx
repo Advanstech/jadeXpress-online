@@ -19,6 +19,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
+  const [pinInvalid, setPinInvalid] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const from = useSearchParams()?.get("from") ?? "/account";
@@ -56,7 +57,9 @@ export default function Login() {
     setLoading(false);
     if (error) {
       toast.error(error);
+      setPinInvalid(true);
       setPin("");
+      window.setTimeout(() => setPinInvalid(false), 600);
       return;
     }
     toast.success("Welcome back!");
@@ -131,10 +134,29 @@ export default function Login() {
               />
             </div>
             <div>
-              <Label className="mb-2 block text-sm font-medium">PIN</Label>
-              <PinField value={pin} onChange={setPin} />
+              <Label htmlFor="login-pin" className="mb-2 block text-sm font-medium">
+                PIN
+              </Label>
+              <PinField
+                id="login-pin"
+                value={pin}
+                onChange={(v) => {
+                  setPin(v);
+                  if (pinInvalid) setPinInvalid(false);
+                }}
+                invalid={pinInvalid}
+                aria-describedby="login-pin-hint"
+              />
+              <p id="login-pin-hint" className="mt-2 text-xs text-muted-foreground">
+                Starts with 4 boxes. If your PIN has 6 digits, keep typing — the
+                boxes expand automatically.
+              </p>
             </div>
-            <Button type="submit" className="w-full shadow-gold" disabled={loading}>
+            <Button
+              type="submit"
+              className="w-full shadow-gold"
+              disabled={loading || (pin.length !== 4 && pin.length !== 6)}
+            >
               {loading ? "Signing in…" : "Sign in with PIN"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">

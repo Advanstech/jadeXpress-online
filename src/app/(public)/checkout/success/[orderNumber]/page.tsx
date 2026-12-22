@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@/components/Link";
 import { useParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Loader2, PackageSearch } from "lucide-react";
+import { AlertTriangle, Banknote, CheckCircle2, Loader2, PackageSearch } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -10,9 +10,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OrderView } from "@/components/order/OrderView";
 import { Reveal } from "@/components/motion/Reveal";
 import { trackOrder, type TrackedOrder } from "@/lib/orders";
+import { formatGHS } from "@/lib/format";
+import { useCart } from "@/context/CartContext";
 
 export default function CheckoutSuccess() {
   const { orderNumber } = useParams();
+  const { clearCart } = useCart();
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState<string>("");
@@ -45,6 +48,15 @@ export default function CheckoutSuccess() {
         setOrder(o);
         if (!o?.id) return;
 
+        // Cash on delivery is confirmed at placement — there is no bank step
+        // to wait for. The cart is spent now and the page shows the
+        // pay-on-delivery note instead of polling the gateway.
+        if (o.paymentMethod === "cash") {
+          clearCart();
+          sessionStorage.removeItem("jadexpress_pending_payment");
+          return;
+        }
+
         // The gateway callback and the USSD confirmation are not instantaneous:
         // poll the server, which re-verifies with the bank, instead of trusting
         // the redirect (or giving up after one attempt).
@@ -70,8 +82,13 @@ export default function CheckoutSuccess() {
 
         // Still open after the poll window: the payer may never have completed
         // the prompt on the bank page. Never imply this order was paid.
-        if (o?.paymentStatus !== "paid") setUnconfirmed(true);
-        else sessionStorage.removeItem("jadexpress_pending_payment");
+        if (o?.paymentStatus !== "paid") {
+          setUnconfirmed(true);
+        } else {
+          // Payment is confirmed — the checkout cart is only now spent.
+          clearCart();
+          sessionStorage.removeItem("jadexpress_pending_payment");
+        }
       } catch {
         setOrder(null);
       } finally {
@@ -81,7 +98,7 @@ export default function CheckoutSuccess() {
     };
 
     void confirm();
-  }, [orderNumber]);
+  }, [orderNumber, clearCart]);
 
   // Re-open a fresh hosted page for the same order — no money was taken, so
   // this is a retry, not a second charge.
@@ -117,6 +134,10 @@ export default function CheckoutSuccess() {
     }
   };
 
+  // Cash on delivery is confirmed without a bank capture — treat it like a
+  // paid order for confirmation copy, but still unpaid until the courier collects.
+  const isCashOrder = order?.paymentMethod === "cash";
+
   return (
     <div className="bg-background">
       <section className="bg-primary text-primary-foreground">
@@ -141,7 +162,7 @@ export default function CheckoutSuccess() {
               {/* Never claim a confirmation email exists while the payment is
                   still open — it is only sent once the bank captures. */}
               {email &&
-                (order?.paymentStatus === "paid"
+                (order?.paymentStatus === "paid" || isCashOrder
                   ? ` A confirmation has been sent to ${email}.`
                   : order
                     ? ` We'll email your confirmation to ${email} once the payment is confirmed.`
@@ -164,6 +185,25 @@ export default function CheckoutSuccess() {
           <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
             <Loader2 className="size-4 shrink-0 animate-spin text-accent" />
             Confirming your payment with the bank — this can take a moment.
+          </div>
+        )}
+
+        {isCashOrder && order && !loading && (
+          <div className="flex items-start gap-3 rounded-lg border border-primary/25 bg-primary/[0.04] p-4">
+            <Banknote className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div className="text-sm">
+              <p className="font-display font-semibold text-foreground">
+                Pay in cash on delivery
+              </p>
+              <p className="mt-0.5 text-muted-foreground">
+                Please have{" "}
+                <span className="font-semibold text-foreground">
+                  {formatGHS(order.total)}
+                </span>{" "}
+                ready for the courier when your order arrives. Your order is
+                confirmed and being prepared.
+              </p>
+            </div>
           </div>
         )}
 

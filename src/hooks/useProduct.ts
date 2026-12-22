@@ -30,13 +30,13 @@ export function useProduct(slug: string | undefined) {
   });
 }
 
-export function useReviews(productId: string | undefined, productName = "", categorySlug = "") {
+export function useReviews(productId: string | undefined) {
   return useQuery<Review[]>({
     queryKey: ["reviews", productId],
     enabled: !!productId,
     queryFn: async () => {
       if (!productId) return [];
-      return getProductReviews(productId, productName, categorySlug);
+      return getProductReviews(productId);
     },
   });
 }

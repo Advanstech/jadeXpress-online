@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { DollarSign, FileText, Wallet, Download, RefreshCw } from "lucide-react";
+import { Link } from "@/components/Link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAdminOrders, useAdminStats } from "@/hooks/useAdmin";
@@ -122,8 +123,13 @@ export default function AdminAccountingPage() {
       {/* General Ledger */}
       <Card className="bg-card/40 backdrop-blur border-border/40 shadow-soft overflow-hidden">
         <CardHeader className="border-b border-border/40 flex flex-row items-center justify-between">
-          <CardTitle className="font-display text-lg">General Ledger (Recent Transactions)</CardTitle>
-          <Button variant="ghost" size="sm" className="h-8">View All</Button>
+          <div>
+            <CardTitle className="font-display text-lg">Recent transactions</CardTitle>
+            <p className="mt-1 text-xs text-muted-foreground">Latest {recentTransactions.length} of {orderList.length} storefront transactions</p>
+          </div>
+          <Button asChild variant="outline" size="sm" className="h-8">
+            <Link to="/admin/orders">View all transactions</Link>
+          </Button>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -153,7 +159,11 @@ export default function AdminAccountingPage() {
                     transition={{ delay: i * 0.05 + 0.2 }}
                   >
                     <td className="whitespace-nowrap px-3 py-4 text-muted-foreground sm:px-6">{tx.date}</td>
-                    <td className="px-3 py-4 font-medium text-foreground sm:px-6">{tx.description}</td>
+                    <td className="px-3 py-4 font-medium text-foreground sm:px-6">
+                      <Link to={`/admin/orders/${tx.id}`} className="hover:text-primary hover:underline">
+                        {tx.description}
+                      </Link>
+                    </td>
                     <td className="hidden px-3 py-4 text-muted-foreground sm:table-cell sm:px-6">{tx.method}</td>
                     <td className="whitespace-nowrap px-3 py-4 font-medium text-right text-foreground sm:px-6">
                       <span className={tx.settled ? "text-emerald-500" : "text-muted-foreground"}>

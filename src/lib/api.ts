@@ -196,8 +196,8 @@ export async function apiRequest<T>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch (err: any) {
-    if (err?.name === "TimeoutError") {
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
       throw new ApiError("Request timed out — please try again.", 0);
     }
     throw new ApiError("Network error: Could not connect to the server.", 0);

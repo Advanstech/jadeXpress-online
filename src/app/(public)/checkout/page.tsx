@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@/hooks/useNavigate";
 import {
   AlertTriangle,
+  Banknote,
   CheckCircle2,
   CreditCard,
   Loader2,
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { useAddresses, useAddressMutations } from "@/hooks/useAddresses";
+import { useLocalDeliveryContact } from "@/hooks/useLocalDeliveryContact";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,22 +56,35 @@ type PaymentMethod =
   | "mtn_momo"
   | "vodafone_cash"
   | "airteltigo"
-  | "card";
+  | "card"
+  | "cash";
 
 // Only rails that actually collect money are listed. A "bank transfer" option
 // was removed rather than silently opening the card page — it needs a real
 // deposit-verification flow (and the owner's account details) before it can
 // promise a transfer reference.
+// Card is the default: the Stanbic outlet currently advertises VISA only, so
+// starting on a wallet would flicker to card once payment-methods responds.
+// Cash on delivery is always available (optional) — it never touches the bank
+// page, the order is confirmed immediately and staff record the cash on arrival.
 const paymentMethods: {
   value: PaymentMethod;
   label: string;
   hint: string;
   icon: typeof Smartphone;
+  wide?: boolean;
 }[] = [
   { value: "mtn_momo", label: "MTN MoMo", hint: "MTN wallet", icon: Smartphone },
   { value: "vodafone_cash", label: "Telecel Cash", hint: "Telecel wallet", icon: Smartphone },
   { value: "airteltigo", label: "AT Money", hint: "AT wallet", icon: Smartphone },
-  { value: "card", label: "Debit / credit card", hint: "Visa & Mastercard", icon: CreditCard },
+  { value: "card", label: "Debit / credit card", hint: "Visa debit / credit card", icon: CreditCard },
+  {
+    value: "cash",
+    label: "Cash on delivery",
+    hint: "Pay the courier when your order arrives",
+    icon: Banknote,
+    wide: true,
+  },
 ];
 
 interface FormState {
@@ -95,10 +110,14 @@ interface BranchOption {
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const { items, subtotal, clearCart, hydrated: cartHydrated } = useCart();
-  const { user, profile } = useAuth();
-  const { data: addresses } = useAddresses();
+  const { items, subtotal, hydrated: cartHydrated } = useCart();
+  const { user, profile, loading: authLoading, updateProfile } = useAuth();
+  const isStaff = user?.type === "staff";
+  const { data: addresses, isLoading: addressesLoading } = useAddresses();
   const { insert: saveAddressRow, update: updateAddressRow } = useAddressMutations();
+  const { contact: localContact, saveContact } = useLocalDeliveryContact(
+    isStaff ? user?.id : undefined,
+  );
 
   const [form, setForm] = useState<FormState>({
     recipientName: "",
@@ -119,7 +138,7 @@ export default function Checkout() {
   const [quote, setQuote] = useState<CourierQuote | null>(null);
 
   // Payment
-  const [method, setMethod] = useState<PaymentMethod>("mtn_momo");
+  const [method, setMethod] = useState<PaymentMethod>("card");
   // What the bank outlet can actually take. null = not observed yet, keep the
   // full list; false = the pay page genuinely has no wallet option, so the
   // customer must not be sent down that path.
@@ -133,6 +152,12 @@ export default function Checkout() {
   const [reviewOpen, setReviewOpen] = useState(false);
   // Which saved address the form is currently mirroring (null = new address).
   const [savedAddressId, setSavedAddressId] = useState<string | null>(null);
+  // Latest selected address id — refs avoid stale closures during debounced saves.
+  const savedAddressIdRef = useRef<string | null>(null);
+  // Snapshot of the last details persisted, so autosave never loops.
+  const persistedRef = useRef<string | null>(null);
+  // Whether the shopper has edited the contact fields directly.
+  const contactTouchedRef = useRef(false);
   // The browser is navigating to the bank page — the overlay must stay up until
   // the new document actually loads.
   const [redirecting, setRedirecting] = useState(false);
@@ -153,16 +178,26 @@ export default function Checkout() {
   }, []);
 
   useEffect(() => {
-    if (user || profile) {
-      setForm((f) => ({
+    if (!user && !profile) return;
+    const savedName = isStaff ? localContact?.recipientName?.trim() : "";
+    const savedPhone = isStaff ? localContact?.phone?.trim() : "";
+    const preferSaved = !contactTouchedRef.current;
+    setForm((f) => {
+      const profileName = profile?.full_name ?? "";
+      const profilePhone = profile?.phone ?? "";
+      return {
         ...f,
         email: f.email || user?.email || "",
-        recipientName: f.recipientName || profile?.full_name || "",
-        phone: f.phone || profile?.phone || "",
-      }));
-      setMomoPhone((prev) => prev || profile?.phone || "");
-    }
-  }, [user, profile]);
+        recipientName: preferSaved
+          ? savedName || f.recipientName || profileName
+          : f.recipientName || savedName || profileName,
+        phone: preferSaved
+          ? savedPhone || f.phone || profilePhone
+          : f.phone || savedPhone || profilePhone,
+      };
+    });
+    setMomoPhone((prev) => prev || savedPhone || profile?.phone || "");
+  }, [user, profile, isStaff, localContact]);
 
   useEffect(() => {
     if (!defaultAddr) return;
@@ -181,7 +216,10 @@ export default function Checkout() {
         digitalAddress: defaultAddr.digitalAddress ?? "",
       };
     });
-    setSavedAddressId(defaultAddr.id);
+    if (!savedAddressIdRef.current) {
+      savedAddressIdRef.current = defaultAddr.id;
+      setSavedAddressId(defaultAddr.id);
+    }
     setSaveAddress(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultAddr?.id]);
@@ -225,6 +263,7 @@ export default function Checkout() {
   const pickAddress = (id: string) => {
     const a = addresses?.find((x) => x.id === id);
     if (!a) return;
+    contactTouchedRef.current = true;
     set({
       recipientName: a.recipientName,
       phone: a.phone,
@@ -234,39 +273,107 @@ export default function Checkout() {
       street: a.street,
       digitalAddress: a.digitalAddress ?? "",
     });
+    savedAddressIdRef.current = a.id;
     setSavedAddressId(a.id);
     setSaveAddress(true);
   };
 
   /**
-   * Keep the customer's address book in step with what they actually used:
-   * editing a saved address updates it in place, a brand-new one is added.
-   * Runs after the order exists and never blocks it.
+   * Persist the shopper's contact + delivery address on first entry so the
+   * next checkout is pre-filled even if this one is abandoned before paying.
+   * Customers write to their profile + address book; staff keep the delivery
+   * contact/addresses on this device (their POS profile stays read-only).
+   * Never blocks ordering — failures retry on the next edit/review.
    */
-  const persistAddress = async (addr: {
-    recipientName: string;
-    phone: string;
-    country: string;
-    region: string;
-    city: string;
-    street: string;
-    digitalAddress: string | null;
-  }) => {
-    if (!user || !saveAddress) return;
-    try {
-      if (savedAddressId) {
-        const current = (addresses ?? []).find((a) => a.id === savedAddressId);
-        const dirty =
-          !current ||
-          current.recipientName !== addr.recipientName ||
-          current.phone !== addr.phone ||
-          current.country !== addr.country ||
-          current.region !== addr.region ||
-          current.city !== addr.city ||
-          current.street !== addr.street ||
-          (current.digitalAddress ?? "") !== (addr.digitalAddress ?? "");
-        if (dirty) {
-          await updateAddressRow(savedAddressId, {
+  const persistCheckoutDetails = useCallback(async () => {
+    if (!user) return false;
+    const addr = {
+      recipientName: form.recipientName.trim(),
+      phone: form.phone.trim(),
+      country: form.country.trim() || "Ghana",
+      region: form.region.trim(),
+      city: form.city.trim(),
+      street: form.street.trim(),
+      digitalAddress: form.digitalAddress.trim() || null,
+    };
+    if (!addr.recipientName || !addr.phone || !addr.city || !addr.street) {
+      return false;
+    }
+
+    const key = JSON.stringify({
+      addr,
+      saveAddress,
+      addressIdBefore: savedAddressIdRef.current,
+    });
+    if (persistedRef.current === key) return true;
+
+    let ok = true;
+
+    if (isStaff) {
+      saveContact({ recipientName: addr.recipientName, phone: addr.phone });
+    } else {
+      const profileName = (profile?.full_name ?? "").trim();
+      const profilePhone = (profile?.phone ?? "").trim();
+      const nextName =
+        (contactTouchedRef.current || !profileName) &&
+        profileName !== addr.recipientName
+          ? addr.recipientName
+          : undefined;
+      const nextPhone =
+        (contactTouchedRef.current || !profilePhone) &&
+        profilePhone !== addr.phone
+          ? addr.phone
+          : undefined;
+      if (nextName !== undefined || nextPhone !== undefined) {
+        const { error } = await updateProfile({
+          ...(nextName !== undefined ? { full_name: nextName } : {}),
+          ...(nextPhone !== undefined ? { phone: nextPhone } : {}),
+        });
+        if (error) ok = false;
+      }
+    }
+
+    if (saveAddress) {
+      try {
+        let targetId = savedAddressIdRef.current;
+        if (!targetId) {
+          const duplicate = (addresses ?? []).find(
+            (a) =>
+              a.street.trim().toLowerCase() === addr.street.toLowerCase() &&
+              a.city.trim().toLowerCase() === addr.city.toLowerCase() &&
+              a.region.trim().toLowerCase() === addr.region.toLowerCase(),
+          );
+          if (duplicate) {
+            targetId = duplicate.id;
+            savedAddressIdRef.current = duplicate.id;
+            setSavedAddressId(duplicate.id);
+          }
+        }
+        if (targetId) {
+          const current = (addresses ?? []).find((a) => a.id === targetId);
+          const dirty =
+            !current ||
+            current.recipientName !== addr.recipientName ||
+            current.phone !== addr.phone ||
+            current.country !== addr.country ||
+            current.region !== addr.region ||
+            current.city !== addr.city ||
+            current.street !== addr.street ||
+            (current.digitalAddress ?? "") !== (addr.digitalAddress ?? "");
+          if (dirty) {
+            await updateAddressRow(targetId, {
+              recipientName: addr.recipientName,
+              phone: addr.phone,
+              country: addr.country,
+              region: addr.region,
+              city: addr.city,
+              street: addr.street,
+              digitalAddress: addr.digitalAddress,
+            });
+          }
+        } else {
+          const created = await saveAddressRow({
+            label: "Delivery",
             recipientName: addr.recipientName,
             phone: addr.phone,
             country: addr.country,
@@ -274,32 +381,57 @@ export default function Checkout() {
             city: addr.city,
             street: addr.street,
             digitalAddress: addr.digitalAddress,
+            isDefault: (addresses?.length ?? 0) === 0,
           });
+          if (created?.id) {
+            savedAddressIdRef.current = created.id;
+            setSavedAddressId(created.id);
+          }
         }
-        return;
+      } catch {
+        /* non-blocking — the order must still go through; retried on next edit/review */
+        ok = false;
       }
-      const duplicate = (addresses ?? []).some(
-        (a) =>
-          a.street.trim().toLowerCase() === addr.street.toLowerCase() &&
-          a.city.trim().toLowerCase() === addr.city.toLowerCase() &&
-          a.region.trim().toLowerCase() === addr.region.toLowerCase(),
-      );
-      if (duplicate) return;
-      await saveAddressRow({
-        label: "Delivery",
-        recipientName: addr.recipientName,
-        phone: addr.phone,
-        country: addr.country,
-        region: addr.region,
-        city: addr.city,
-        street: addr.street,
-        digitalAddress: addr.digitalAddress,
-        isDefault: (addresses?.length ?? 0) === 0,
-      });
-    } catch {
-      /* non-blocking — the order must still go through */
     }
-  };
+
+    if (ok) {
+      persistedRef.current = JSON.stringify({
+        addr,
+        saveAddress,
+        addressIdBefore: savedAddressIdRef.current,
+      });
+    }
+    return ok;
+  }, [
+    user,
+    form,
+    saveAddress,
+    isStaff,
+    saveContact,
+    profile,
+    updateProfile,
+    addresses,
+    saveAddressRow,
+    updateAddressRow,
+  ]);
+
+  // Debounced first-entry save: once contact + address are complete, store
+  // them without waiting for an order or payment attempt.
+  useEffect(() => {
+    if (!user) return;
+    if (
+      !form.recipientName.trim() ||
+      !form.phone.trim() ||
+      !form.city.trim() ||
+      !form.street.trim()
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void persistCheckoutDetails();
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [user, form, saveAddress, persistCheckoutDetails]);
 
   const validate = () => {
     if (items.length === 0) {
@@ -351,11 +483,11 @@ export default function Checkout() {
           : null,
       };
 
-      // Sync the confirmed address back to the customer's profile. Done after the
-      // order is created (below) so an abandoned checkout leaves no stray rows.
       // Every online tender is collected on the Stanbic/N-Genius hosted page:
       // cards (Visa/Mastercard) and Mobile Money (MTN/Telecel/AT). The wallet
       // choice and the PIN prompt happen on the bank's page — never here.
+      // Cash on delivery skips the bank entirely: no gateway, no redirect.
+      const isCashOrder = method === "cash";
       const paymentGateway = "ngenius";
       const channel: "card" | "momo" = method === "card" ? "card" : "momo";
       const network =
@@ -372,20 +504,31 @@ export default function Checkout() {
         })),
         shippingFeePesewas: Math.round(shipping * 100),
         shippingAddress,
-        paymentGateway,
+        ...(isCashOrder
+          ? { paymentMethod: "cash" as const }
+          : { paymentGateway }),
         notes: `Payment method: ${method}`,
       };
 
+      // Save contact + address before reserving stock / opening the bank page,
+      // so an abandoned payment still leaves details ready for next checkout.
+      await persistCheckoutDetails();
+
       const order = await api.post<ApiOrder>("storefront/orders", payload);
       const { orderNumber, id } = order;
-
-      // The order exists — now it is safe to write the address book.
-      await persistAddress(shippingAddress);
 
       sessionStorage.setItem(
         "jadexpress_last_order",
         JSON.stringify({ orderNumber, email: shippingAddress.email, orderId: id }),
       );
+
+      if (isCashOrder) {
+        // Cash on delivery: the order is confirmed — no bank page to open.
+        // The success page clears the cart and shows the pay-on-delivery note.
+        sessionStorage.removeItem("jadexpress_pending_payment");
+        navigate(`/checkout/success/${orderNumber}`);
+        return;
+      }
 
       if (paymentGateway === "ngenius") {
         setProcessing(true);
@@ -409,11 +552,12 @@ export default function Checkout() {
               network: channel === "momo" ? network : undefined,
             }),
           );
-          // The order now exists and is awaiting collection — the bank page owns
-          // the payment from here on, so the local cart is done.
+          // Keep the local cart until the payment is actually confirmed paid —
+          // the success page clears it. If the shopper cancels on the bank page
+          // they land back here with `?payment=cancelled`, and the cart must
+          // still be there for the retry.
           setRedirecting(true);
           setPaymentUrl(paymentUrl);
-          clearCart();
           window.location.href = paymentUrl;
           return;
         }
@@ -454,6 +598,7 @@ export default function Checkout() {
 
   const reviewOrder = () => {
     if (!validate()) return;
+    void persistCheckoutDetails();
     setReviewOpen(true);
   };
 
@@ -482,7 +627,10 @@ export default function Checkout() {
           cardSchemes: res.cardSchemes ?? [],
         });
         if (res.mobileMoneyAvailable === false) {
-          setMethod((current) => (current === "card" ? current : "card"));
+          // Only the wallets are unavailable — card and cash stay usable.
+          setMethod((current) =>
+            current === "card" || current === "cash" ? current : "card",
+          );
         }
       })
       .catch(() => {
@@ -496,16 +644,16 @@ export default function Checkout() {
   const walletsBlocked = rail.mobileMoneyAvailable === false;
   const walletHint = walletsBlocked ? "Awaiting bank activation" : null;
   const cardHint =
-    rail.cardSchemes.length > 0 && !rail.cardSchemes.includes("MASTERCARD")
+    rail.cardSchemes.length > 0
       ? `${rail.cardSchemes.join(" · ")} — more schemes being added`
-      : "Visa & Mastercard";
+      : "Visa debit / credit card";
   const methodLabel =
     paymentMethods.find((m) => m.value === method)?.label ?? "Secure payment";
 
   // The cart is restored from localStorage after mount. Until then render a
   // skeleton: the server always renders with an empty cart, so branching on
   // `items.length` during hydration would swap the whole page on the client.
-  if (!cartHydrated) {
+  if (!cartHydrated || authLoading || (!!user && addressesLoading)) {
     return (
       <div className="container py-10">
         <Skeleton className="h-8 w-48" />
@@ -523,6 +671,22 @@ export default function Checkout() {
   if (items.length === 0) {
     return (
       <div className="container flex flex-col items-center gap-4 py-24 text-center">
+        {cancelledOrder !== null && (
+          <div className="mb-4 flex w-full max-w-xl items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-left">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {cancelledOrder
+                  ? `Payment for order ${cancelledOrder} was not completed`
+                  : "Payment was not completed"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Nothing was charged. Your cart isn&apos;t on this device, so add the
+                items again whenever you&apos;re ready to pay.
+              </p>
+            </div>
+          </div>
+        )}
         <ShoppingBag className="size-12 text-muted-foreground" />
         <h1 className="font-display text-2xl font-semibold">Your cart is empty</h1>
         <p className="text-muted-foreground">Add a few essentials before checking out.</p>
@@ -689,14 +853,20 @@ export default function Checkout() {
                   <Field label="Full name" required>
                     <Input
                       value={form.recipientName}
-                      onChange={(e) => set({ recipientName: e.target.value })}
+                      onChange={(e) => {
+                        contactTouchedRef.current = true;
+                        set({ recipientName: e.target.value });
+                      }}
                       placeholder="e.g. Ama Owusu"
                     />
                   </Field>
                   <Field label="Phone" required>
                     <Input
                       value={form.phone}
-                      onChange={(e) => set({ phone: e.target.value })}
+                      onChange={(e) => {
+                        contactTouchedRef.current = true;
+                        set({ phone: e.target.value });
+                      }}
                       placeholder="e.g. 024 000 0000"
                     />
                   </Field>
@@ -757,6 +927,7 @@ export default function Checkout() {
                           city: s.city || form.city,
                           region: s.region || form.region,
                           country: s.country || form.country,
+                          digitalAddress: s.digitalAddress || form.digitalAddress,
                         })
                       }
                       countryBias={form.country}
@@ -775,19 +946,34 @@ export default function Checkout() {
                 </div>
 
                 {user && (
-                  <label className="mt-4 flex items-start gap-2 text-sm text-foreground">
-                    <input
-                      type="checkbox"
-                      checked={saveAddress}
-                      onChange={(e) => setSaveAddress(e.target.checked)}
-                      className="mt-0.5 size-4 rounded border-border text-primary focus:ring-primary"
-                    />
-                    <span>
-                      {savedAddressId
-                        ? "Keep my saved address in sync with these details."
-                        : "Save this address to my account for faster checkout next time."}
-                    </span>
-                  </label>
+                  <>
+                    <label className="mt-4 flex items-start gap-2 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={saveAddress}
+                        onChange={(e) => setSaveAddress(e.target.checked)}
+                        className="mt-0.5 size-4 rounded border-border text-primary focus:ring-primary"
+                      />
+                      <span>
+                        {isStaff
+                          ? savedAddressId
+                            ? "Keep my saved delivery address on this device in sync with these details."
+                            : "Save this address on this device for faster checkout next time."
+                          : savedAddressId
+                            ? "Keep my saved address in sync with these details."
+                            : "Save this address to my account for faster checkout next time."}
+                      </span>
+                    </label>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Details are saved automatically as you fill them in.{" "}
+                      <Link
+                        to="/account/profile"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        Edit in profile settings
+                      </Link>
+                    </p>
+                  </>
                 )}
               </FieldGroup>
 
@@ -817,24 +1003,34 @@ export default function Checkout() {
               </FieldGroup>
 
               <FieldGroup title="Payment">
-                <div className="rounded-lg border border-border bg-card p-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <Lock className="size-4 text-accent" />
-                    Pay securely through Stanbic Bank Ghana
+                <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div className="flex items-start gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+                      <Lock className="size-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        Choose how you&apos;d like to pay
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Card and Mobile Money are secured by Stanbic Bank Ghana.
+                        Cash is paid to the courier when your order arrives.
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
                     {paymentMethods.map((m) => {
                       const active = method === m.value;
                       // The bank hasn't provisioned wallets on this outlet yet:
                       // offering them would send the customer to a card-only page.
-                      const disabled = walletsBlocked && m.value !== "card";
-                      const hint =
-                        disabled
-                          ? walletHint
-                          : m.value === "card"
-                            ? cardHint
-                            : m.hint;
+                      const isWallet = m.value !== "card" && m.value !== "cash";
+                      const disabled = walletsBlocked && isWallet;
+                      const hint = disabled
+                        ? walletHint
+                        : m.value === "card"
+                          ? cardHint
+                          : m.hint;
                       return (
                         <button
                           key={m.value}
@@ -844,39 +1040,42 @@ export default function Checkout() {
                           aria-pressed={active}
                           aria-disabled={disabled}
                           className={cn(
-                            "flex items-center gap-3 rounded-lg border p-3 text-left transition-colors",
+                            "flex items-center gap-3.5 rounded-xl border p-4 text-left shadow-soft transition-all",
+                            m.wide && "sm:col-span-2",
                             disabled && "cursor-not-allowed opacity-50",
                             active
                               ? "border-primary bg-primary/5 ring-1 ring-primary"
                               : "border-border bg-card",
-                            !active && !disabled && "hover:border-primary/40",
+                            !active &&
+                              !disabled &&
+                              "hover:border-primary/40 hover:bg-secondary/30",
                           )}
                         >
                           <span
                             className={cn(
-                              "grid size-9 shrink-0 place-items-center rounded-full",
+                              "grid size-11 shrink-0 place-items-center rounded-full transition-colors",
                               active
                                 ? "bg-primary text-primary-foreground"
                                 : "bg-secondary text-primary",
                             )}
                           >
-                            <m.icon className="size-4" />
+                            <m.icon className="size-5" />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span
                               className={cn(
-                                "block truncate text-sm font-semibold",
+                                "block truncate text-[15px] font-semibold",
                                 active ? "text-primary" : "text-foreground",
                               )}
                             >
                               {m.label}
                             </span>
-                            <span className="block text-xs text-muted-foreground">
+                            <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
                               {hint}
                             </span>
                           </span>
                           {active && (
-                            <CheckCircle2 className="size-4 shrink-0 text-primary" />
+                            <CheckCircle2 className="size-5 shrink-0 text-primary" />
                           )}
                         </button>
                       );
@@ -901,12 +1100,18 @@ export default function Checkout() {
                   )}
 
                   <p className="mt-4 flex items-start gap-1.5 border-t border-border/70 pt-3 text-xs text-muted-foreground">
-                    <Lock className="mt-0.5 size-3.5 shrink-0 text-accent" />
-                    {walletsBlocked
-                      ? "Card payment works today. Mobile money is being switched on by the bank — we'll show it here the moment it's live."
-                      : isMomo
-                        ? "Next you'll pick the wallet and approve with your PIN on the bank's secure page — JadeXpress never sees it."
-                        : `Next you'll enter your card on the bank's 3D Secure page (${cardHint}).`}
+                    {method === "cash" ? (
+                      <Banknote className="mt-0.5 size-3.5 shrink-0 text-accent" />
+                    ) : (
+                      <Lock className="mt-0.5 size-3.5 shrink-0 text-accent" />
+                    )}
+                    {method === "cash"
+                      ? "Nothing is charged today. We'll confirm your order right away and you pay the courier in cash on delivery."
+                      : walletsBlocked
+                        ? "Card payment works today. Mobile money is being switched on by the bank — we'll show it here the moment it's live."
+                        : isMomo
+                          ? "Next you'll pick the wallet and approve with your PIN on the bank's secure page — JadeXpress never sees it."
+                          : `Next you'll enter your card on the bank's 3D Secure page (${cardHint}).`}
                   </p>
                 </div>
               </FieldGroup>
@@ -967,12 +1172,16 @@ export default function Checkout() {
                   </>
                 ) : placing ? (
                   "Placing order…"
+                ) : method === "cash" ? (
+                  `Review & place order ${formatGHS(total)}`
                 ) : (
                   `Review & pay ${formatGHS(total)}`
                 )}
               </Button>
               <p className="mt-1.5 text-center text-xs text-muted-foreground">
-                {methodLabel} · you can still change everything before paying.
+                {method === "cash"
+                  ? "Cash on delivery · pay the courier when your order arrives."
+                  : `${methodLabel} · you can still change everything before paying.`}
               </p>
               <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                 <Truck className="size-3.5 text-accent" />
@@ -1013,24 +1222,37 @@ export default function Checkout() {
             <ul className="mt-5 space-y-2.5 text-sm">
               <ProgressStep
                 label="Reserving your items"
-                done={processing || redirecting}
+                done={
+                  method !== "cash" && (processing || redirecting)
+                }
                 active={placing && !processing}
               />
-              <ProgressStep
-                label="Secure payment link"
-                done={redirecting}
-                active={processing && !redirecting}
-              />
-              <ProgressStep
-                label="Stanbic Bank payment page"
-                done={false}
-                active={redirecting}
-              />
+              {method === "cash" ? (
+                <ProgressStep
+                  label="Confirming your order"
+                  done={false}
+                  active={!placing}
+                />
+              ) : (
+                <>
+                  <ProgressStep
+                    label="Secure payment link"
+                    done={redirecting}
+                    active={processing && !redirecting}
+                  />
+                  <ProgressStep
+                    label="Stanbic Bank payment page"
+                    done={false}
+                    active={redirecting}
+                  />
+                </>
+              )}
             </ul>
 
             <p className="mt-5 border-t border-border/70 pt-3 text-xs text-muted-foreground">
-              Please keep this tab open. Nothing is charged until you approve on
-              the bank&apos;s page.
+              {method === "cash"
+                ? "No payment is needed now. You'll pay the courier in cash when your order arrives."
+                : "Please keep this tab open. Nothing is charged until you approve on the bank's page."}
             </p>
             {redirecting && paymentUrl && (
               <a
@@ -1051,8 +1273,9 @@ export default function Checkout() {
           <DialogHeader>
             <DialogTitle className="font-display text-lg">Check your details</DialogTitle>
             <DialogDescription className="text-xs">
-              We&apos;ll open Stanbic Bank&apos;s secure page next. Confirm these are
-              right so nothing goes to the wrong person or place.
+              {method === "cash"
+                ? "Confirm these are right so your order goes to the right person and place. You'll pay the courier in cash on delivery."
+                : "We'll open Stanbic Bank's secure page next. Confirm these are right so nothing goes to the wrong person or place."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1129,6 +1352,11 @@ export default function Checkout() {
               </div>
               <div className="mt-2 space-y-0.5 rounded-lg border border-border bg-secondary/30 p-3 text-sm">
                 <p className="font-medium text-foreground">{methodLabel}</p>
+                {method === "cash" && (
+                  <p className="text-muted-foreground">
+                    Pay {formatGHS(total)} in cash when your order arrives
+                  </p>
+                )}
                 {isMomo && <p className="text-muted-foreground">{momoPhone}</p>}
                 <p className="text-muted-foreground">
                   {items.reduce((n, i) => n + i.quantity, 0)} item
@@ -1152,8 +1380,17 @@ export default function Checkout() {
                 void placeOrder();
               }}
             >
-              <Lock className="mr-2 size-4" />
-              Pay {formatGHS(total)}
+              {method === "cash" ? (
+                <>
+                  <Banknote className="mr-2 size-4" />
+                  Place order · pay {formatGHS(total)}
+                </>
+              ) : (
+                <>
+                  <Lock className="mr-2 size-4" />
+                  Pay {formatGHS(total)}
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

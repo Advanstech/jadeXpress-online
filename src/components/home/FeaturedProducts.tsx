@@ -27,8 +27,8 @@ export function FeaturedProducts() {
               Featured favourites
             </h2>
             <p className="mt-4 text-muted-foreground">
-              The formulas our shoppers reach for again and again — backed by
-              real reviews.
+              Bestsellers and staff picks from our Dzorwulu counter — sealed,
+              genuine and ready to ship.
             </p>
           </div>
           <Button asChild variant="outline" className="shrink-0">
@@ -44,9 +44,9 @@ export function FeaturedProducts() {
             ? Array.from({ length: 8 }).map((_, i) => (
                 <div
                   key={i}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3"
+                  className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3"
                 >
-                  <Skeleton className="aspect-square w-full rounded-md" />
+                  <Skeleton className="aspect-square w-full rounded-xl" />
                   <Skeleton className="h-4 w-2/3" />
                   <Skeleton className="h-4 w-1/3" />
                   <Skeleton className="h-8 w-full" />

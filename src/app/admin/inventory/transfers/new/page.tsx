@@ -76,8 +76,8 @@ export default function NewTransferPage() {
       });
       toast.success("Stock transfer requested successfully.");
       router.push("/admin/inventory/transfers");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Failed to create transfer.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to create transfer.");
     }
   };
 

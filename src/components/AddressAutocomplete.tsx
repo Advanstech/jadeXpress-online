@@ -74,7 +74,12 @@ export function AddressAutocomplete({
               className="flex w-full items-start gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-secondary"
             >
               <MapPin className="mt-0.5 size-4 shrink-0 text-accent" />
-              <span className="line-clamp-2">{r.label}</span>
+              <span className="line-clamp-2 flex-1">{r.label}</span>
+              {r.digitalAddress && (
+                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+                  {r.digitalAddress}
+                </span>
+              )}
             </button>
           ))}
         </div>

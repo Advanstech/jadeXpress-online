@@ -173,8 +173,10 @@ export function OrderView(order: OrderViewProps) {
           <Badge className={cn(statusStyles[order.status] ?? "bg-muted text-muted-foreground")}>
             {label(statusLabels, order.status)}
           </Badge>
-          <Badge variant="outline">
-            {label(paymentLabels, order.paymentStatus)}
+          <Badge variant={order.paymentMethod === "cash" && order.paymentStatus !== "paid" ? "secondary" : "outline"}>
+            {order.paymentMethod === "cash" && order.paymentStatus !== "paid"
+              ? "Pay cash on delivery"
+              : label(paymentLabels, order.paymentStatus)}
             {/* Which rail actually took the money — card, momo, cash */}
             {order.paymentStatus === "paid" && order.paymentMethod
               ? ` · ${order.paymentMethod}`

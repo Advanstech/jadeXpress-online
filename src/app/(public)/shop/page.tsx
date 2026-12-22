@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, PackageOpen, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import {
@@ -41,7 +42,10 @@ const sortOptions: { value: ProductSort; label: string }[] = [
   { value: "rating", label: "Top rated" },
 ];
 
-export default function Shop() {
+function ShopContent() {
+  const searchParams = useSearchParams();
+  const urlSearch = searchParams.get("search") ?? "";
+
   const [filters, setFilters] = useState<ProductFilters>({
     sort: "featured",
     maxPrice: MAX_PRICE,
@@ -51,6 +55,13 @@ export default function Shop() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: categories } = useCategories();
   const { data: brands } = useBrands();
+
+  // Deep links from the header search (/shop?search=…) and category pills
+  // land here — mirror the query string into the filters.
+  useEffect(() => {
+    setSearchInput(urlSearch);
+    setFilters((prev) => ({ ...prev, search: urlSearch || undefined }));
+  }, [urlSearch]);
   
   // Debounce search input to avoid spamming the API on every keystroke
   useEffect(() => {
@@ -107,15 +118,18 @@ export default function Shop() {
 
   return (
     <>
-      <section className="bg-primary text-primary-foreground">
-        <div className="container py-14 md:py-20">
+      <section className="relative overflow-hidden border-b border-border bg-card">
+        <div className="kente-stripe absolute inset-x-0 top-0 h-1.5" />
+        <div className="dot-grid pointer-events-none absolute inset-0 opacity-40" />
+        <div className="container relative py-10 md:py-14">
           <span className="eyebrow">Shop all</span>
-          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight md:text-5xl">
-            The collection
+          <h1 className="mt-3 max-w-2xl font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+            Every shelf, in one place
           </h1>
-          <p className="mt-3 max-w-xl text-primary-foreground/80">
-            Browse every JadeXpress vitamin, supplement and beauty essential in
-            one place.
+          <p className="mt-3 max-w-xl text-muted-foreground">
+            Browse every JadeXpress vitamin, supplement and beauty essential —
+            genuine products, priced in cedis, delivered across Ghana and
+            worldwide.
           </p>
         </div>
       </section>
@@ -123,7 +137,7 @@ export default function Shop() {
       <section className="bg-background py-10">
         <div className="container grid gap-8 lg:grid-cols-[260px_1fr]">
           <aside className="hidden lg:block">
-            <div className="sticky top-24 rounded-lg border border-border bg-card p-5 shadow-soft">
+            <div className="sticky top-[132px] rounded-2xl border border-border bg-card p-5 shadow-soft">
               {sidebar}
             </div>
           </aside>
@@ -136,7 +150,7 @@ export default function Shop() {
                   placeholder="Search products…"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="pl-9"
+                  className="h-11 rounded-full border-border bg-card pl-9"
                 />
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:gap-2">
@@ -154,7 +168,7 @@ export default function Shop() {
                     setFilters({ ...filters, sort: v as ProductSort })
                   }
                 >
-                  <SelectTrigger className="w-full sm:w-[180px]">
+                  <SelectTrigger className="h-11 w-full rounded-full border-border bg-card sm:w-[190px]">
                     <SelectValue placeholder="Sort by" />
                   </SelectTrigger>
                   <SelectContent>
@@ -255,5 +269,13 @@ export default function Shop() {
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+export default function ShopPage() {
+  return (
+    <Suspense fallback={null}>
+      <ShopContent />
+    </Suspense>
   );
 }

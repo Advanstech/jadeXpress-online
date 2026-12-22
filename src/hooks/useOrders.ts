@@ -52,6 +52,8 @@ export function mapApiOrder(o: ApiOrder): Order {
     id: o.id,
     orderNumber: o.orderNumber,
     email: o.email,
+    customerId: o.customerId ?? null,
+    storeId: o.storeId ?? null,
     items: (o.items ?? []).map(mapApiOrderItem),
     subtotal: o.subtotalPesewas / 100,
     shippingFee: o.shippingFeePesewas / 100,
@@ -92,10 +94,12 @@ export function useOrder(orderNumber: string | undefined) {
     enabled: !!user && !!orderNumber,
     queryFn: async () => {
       if (!user || !orderNumber) return null;
-      const url =
-        `storefront/orders/track?orderNumber=${encodeURIComponent(orderNumber)}` +
-        `&email=${encodeURIComponent(user.email)}`;
-      const o = await api.get<ApiOrder>(url);
+      // Authenticated lookup by id/order number — works for customers and
+      // staff, and no longer depends on the checkout contact email matching
+      // the signed-in account's email.
+      const o = await api.get<ApiOrder>(
+        `storefront/orders/mine/${encodeURIComponent(orderNumber)}`,
+      );
       return mapApiOrder(o);
     },
   });

@@ -15,7 +15,7 @@ interface PaginatedResponse<T> {
   };
 }
 
-interface ApiProduct {
+export interface ApiProduct {
   id: string;
   sku: string;
   slug?: string | null;
@@ -29,12 +29,17 @@ interface ApiProduct {
   categorySlug?: string | null;
   type?: string | null;
   status: string;
+  costPricePesewas?: number;
   sellingPricePesewas: number;
   compareAtPricePesewas?: number | null;
   images?: string[];
   imageUrl?: string | null;
   quantity?: number;
   stockLevel?: number;
+  reorderPoint?: number;
+  unit?: string;
+  packSize?: number;
+  supplierName?: string | null;
   isFeatured?: boolean;
   isBestseller?: boolean;
   rating?: number;
@@ -42,6 +47,8 @@ interface ApiProduct {
   ingredients?: string | null;
   usageInstructions?: string | null;
   benefits?: string[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 function mapApiProduct(p: ApiProduct): Product {
@@ -84,6 +91,18 @@ interface ApiCustomer {
   lastName?: string | null;
   phone?: string | null;
   email?: string | null;
+  avatarUrl?: string | null;
+  address?: string | null;
+  loyaltyPoints?: number;
+  loyaltyTier?: string;
+  totalSpendPesewas?: number;
+  visitCount?: number;
+  lastVisitAt?: string | null;
+  segments?: string[];
+  healthNotes?: string | null;
+  allergies?: string[];
+  preferredBrands?: string[];
+  isActive?: boolean;
   createdAt: string;
 }
 
@@ -91,8 +110,15 @@ export interface AdminCustomer {
   id: string;
   full_name: string | null;
   phone: string | null;
+  email: string | null;
   role: string | null;
   created_at: string | null;
+  lastVisitAt: string | null;
+  loyaltyPoints: number;
+  loyaltyTier: string;
+  totalSpend: number;
+  visitCount: number;
+  segments: string[];
 }
 
 function mapApiCustomer(c: ApiCustomer): AdminCustomer {
@@ -101,8 +127,15 @@ function mapApiCustomer(c: ApiCustomer): AdminCustomer {
     id: c.id,
     full_name: full || null,
     phone: c.phone ?? null,
+    email: c.email ?? null,
     role: "customer",
     created_at: c.createdAt,
+    lastVisitAt: c.lastVisitAt ?? null,
+    loyaltyPoints: c.loyaltyPoints ?? 0,
+    loyaltyTier: c.loyaltyTier ?? "standard",
+    totalSpend: (c.totalSpendPesewas ?? 0) / 100,
+    visitCount: c.visitCount ?? 0,
+    segments: c.segments ?? [],
   };
 }
 
@@ -212,7 +245,9 @@ export function useAdminStats() {
         api.get<ApiOrder[]>("storefront/orders"),
         api.get<PaginatedResponse<{ id: string }>>("customers?limit=1&page=1"),
         api.get<PaginatedResponse<{ id: string }>>("inventory/products?limit=1&page=1"),
-        api.get<MessagesResponse>("storefront/admin/inbox?limit=1&page=1"),
+        // Individual roles below supervisor cannot read the support inbox; the
+        // orders call above still throws, so a real failure is never hidden.
+        api.get<MessagesResponse>("storefront/admin/inbox?limit=1&page=1").catch(() => null),
       ]);
 
       const paid = orders.filter((o) => o.paymentStatus === "paid");
@@ -230,8 +265,8 @@ export function useAdminStats() {
         paidOrders: paid.length,
         products: productsRes.meta?.total ?? 0,
         customers: customersRes.meta?.total ?? 0,
-        messages: inboxRes.meta?.total ?? 0,
-        unread: inboxRes.meta?.unreadCount ?? 0,
+        messages: inboxRes?.meta?.total ?? 0,
+        unread: inboxRes?.meta?.unreadCount ?? 0,
         daily,
       };
     },
@@ -249,11 +284,25 @@ export function useAdminOrders() {
   });
 }
 
+export function useAdminOrder(id: string | undefined) {
+  return useQuery<Order>({
+    queryKey: ["admin", "orders", id],
+    enabled: !!id,
+    queryFn: async () => {
+      const order = await api.get<ApiOrder>(`storefront/orders/${id}`);
+      return mapApiOrder(order);
+    },
+  });
+}
+
 export interface AdminProductsParams {
   page?: number;
   limit?: number;
   search?: string;
   categoryId?: string;
+  status?: string;
+  stock?: string;
+  lowStock?: boolean;
 }
 
 export interface AdminProductsResult {
@@ -267,15 +316,17 @@ export interface AdminProductsResult {
 export function useAdminProducts(params?: AdminProductsParams) {
   const page = params?.page ?? 1;
   const limit = params?.limit ?? 50;
-  const searchParam = params?.search ? `&search=${encodeURIComponent(params.search)}` : "";
-  const catParam = params?.categoryId && params.categoryId !== "all" ? `&categoryId=${encodeURIComponent(params.categoryId)}` : "";
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  if (params?.categoryId && params.categoryId !== "all") query.set("categoryId", params.categoryId);
+  if (params?.status && params.status !== "all") query.set("status", params.status);
+  if (params?.stock === "low_stock") query.set("lowStock", "true");
+  else if (params?.stock && params.stock !== "all") query.set("stock", params.stock);
 
   return useQuery<AdminProductsResult>({
-    queryKey: ["admin", "products", page, limit, params?.search, params?.categoryId],
+    queryKey: ["admin", "products", page, limit, params?.search, params?.categoryId, params?.status, params?.stock],
     queryFn: async () => {
-      const res = await api.get<PaginatedResponse<ApiProduct>>(
-        `inventory/products?limit=${limit}&page=${page}${searchParam}${catParam}`,
-      );
+      const res = await api.get<PaginatedResponse<ApiProduct>>(`inventory/products?${query}`);
       return {
         products: res.data.map(mapApiProduct),
         total: res.meta?.total ?? res.data.length,
@@ -287,14 +338,113 @@ export function useAdminProducts(params?: AdminProductsParams) {
   });
 }
 
-export function useAdminCustomers() {
-  return useQuery<AdminCustomer[]>({
-    queryKey: ["admin", "customers"],
+export function useAdminProduct(id: string | undefined) {
+  return useQuery<ApiProduct>({
+    queryKey: ["admin", "products", "detail", id],
+    enabled: !!id,
+    queryFn: () => api.get<ApiProduct>(`inventory/products/${id}`),
+  });
+}
+
+export interface AdminCustomersResult {
+  customers: AdminCustomer[];
+  total: number;
+  totalPages: number;
+}
+
+export function useAdminCustomers(params?: { page?: number; limit?: number; search?: string }) {
+  const page = params?.page ?? 1;
+  const limit = params?.limit ?? 20;
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  return useQuery<AdminCustomersResult>({
+    queryKey: ["admin", "customers", page, limit, params?.search],
     queryFn: async () => {
-      const res = await api.get<PaginatedResponse<ApiCustomer>>(
-        "customers?limit=100&page=1",
-      );
-      return res.data.map(mapApiCustomer);
+      const res = await api.get<PaginatedResponse<ApiCustomer>>(`customers?${query}`);
+      return {
+        customers: res.data.map(mapApiCustomer),
+        total: res.meta?.total ?? res.data.length,
+        totalPages: res.meta?.totalPages ?? 1,
+      };
+    },
+  });
+}
+
+export function useAdminCustomer(id: string | undefined) {
+  return useQuery<ApiCustomer>({
+    queryKey: ["admin", "customers", "detail", id],
+    enabled: !!id,
+    queryFn: () => api.get<ApiCustomer>(`customers/${id}`),
+  });
+}
+
+export interface PosPurchase {
+  id: string;
+  receiptNumber: string;
+  status: string;
+  paymentStatus: string;
+  totalPesewas: number;
+  tenderType: string;
+  loyaltyPointsEarned: number;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+export function useAdminCustomerPurchases(id: string | undefined) {
+  return useQuery<PosPurchase[]>({
+    queryKey: ["admin", "customers", "purchases", id],
+    enabled: !!id,
+    queryFn: () => api.get<PosPurchase[]>(`customers/${id}/purchases`),
+  });
+}
+
+export interface LoyaltyEntry {
+  id: string;
+  pointsDelta: number;
+  balanceAfter: number;
+  reason: string;
+  createdAt: string;
+}
+
+export function useAdminCustomerLoyalty(id: string | undefined) {
+  return useQuery<LoyaltyEntry[]>({
+    queryKey: ["admin", "customers", "loyalty", id],
+    enabled: !!id,
+    queryFn: () => api.get<LoyaltyEntry[]>(`customers/${id}/loyalty`),
+  });
+}
+
+export interface AdminStaffMember {
+  id: string;
+  storeId: string;
+  firstName: string;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  role: string;
+  isActive: boolean;
+  requiresPinChange: boolean;
+  requiresPasswordChange: boolean;
+  avatarUrl?: string | null;
+  createdAt: string;
+}
+
+export interface AdminStaffResult {
+  staff: AdminStaffMember[];
+  total: number;
+  totalPages: number;
+}
+
+export function useAdminStaff(params?: { page?: number; limit?: number; search?: string }) {
+  const page = params?.page ?? 1;
+  const limit = params?.limit ?? 20;
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  return useQuery<AdminStaffResult>({
+    queryKey: ["admin", "staff", page, limit, params?.search],
+    queryFn: async () => {
+      const res = await api.get<PaginatedResponse<AdminStaffMember>>(`staff?${query}`);
+      return { staff: res.data, total: res.meta?.total ?? res.data.length, totalPages: res.meta?.totalPages ?? 1 };
     },
   });
 }

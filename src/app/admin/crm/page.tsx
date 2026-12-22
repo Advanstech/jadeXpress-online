@@ -10,12 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAdminCustomers } from "@/hooks/useAdmin";
 
 export default function AdminCRMPage() {
-  const { data: customers, isLoading } = useAdminCustomers();
+  const { data, isLoading } = useAdminCustomers({ limit: 1 });
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
   const [aiResponse, setAiResponse] = useState("");
 
-  const activeCustomers = customers?.length ?? 0;
+  const activeCustomers = data?.total ?? 0;
 
   const handleGenerate = () => {
     if (!prompt.trim()) return;

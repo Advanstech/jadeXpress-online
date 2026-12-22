@@ -27,8 +27,8 @@ export default function OrderDetail() {
       } else {
         toast.error("Could not create a payment link.");
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to retry payment.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to retry payment.");
     } finally {
       setRetrying(false);
     }

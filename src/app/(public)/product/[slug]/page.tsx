@@ -44,7 +44,7 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const { data: product, isLoading } = useProduct(slug);
   const { data: categories } = useCategories();
-  const { data: reviews } = useReviews(product?.id, product?.name, product?.categorySlug);
+  const { data: reviews } = useReviews(product?.id);
   const { data: related } = useRelatedProducts(product);
   const addReviewMutation = useAddReview();
   const { addItem } = useCart();
@@ -104,6 +104,15 @@ export default function ProductDetail() {
   const outOfStock = product.stock <= 0;
   const lowStock = product.stock > 0 && product.stock < 10;
   const category = categories?.find((c) => c.slug === product.categorySlug);
+  const brandLabel =
+    product.brand || category?.name || String(product.categorySlug).replace(/-/g, " ");
+  const reviewList = reviews ?? [];
+  const reviewAverage =
+    reviewList.length > 0
+      ? Math.round(
+          (reviewList.reduce((sum, r) => sum + r.rating, 0) / reviewList.length) * 10,
+        ) / 10
+      : 0;
 
   const handleAdd = () => {
     addItem(product, qty);
@@ -142,7 +151,7 @@ export default function ProductDetail() {
           comment: reviewText.trim(),
         },
       });
-      toast.success("Thank you! Your verified review has been published.");
+      toast.success("Thanks! Your review has been saved on this device.");
       setReviewText("");
       setReviewerName("");
       setReviewRating(5);
@@ -181,13 +190,15 @@ export default function ProductDetail() {
 
           <div className="flex flex-col gap-5">
             <div>
-              <span className="eyebrow">{product.brand}</span>
+              <span className="eyebrow">{brandLabel}</span>
               <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
                 {product.name}
               </h1>
-              <div className="mt-3 flex items-center gap-3">
-                <StarRating rating={product.rating} count={product.reviewCount} size={16} />
-              </div>
+              {product.reviewCount > 0 && (
+                <div className="mt-3 flex items-center gap-3">
+                  <StarRating rating={product.rating} count={product.reviewCount} size={16} />
+                </div>
+              )}
             </div>
 
             <PriceTag price={product.price} compareAtPrice={product.compareAtPrice} size="lg" />
@@ -201,7 +212,7 @@ export default function ProductDetail() {
                 <span className="inline-flex items-center gap-1.5 font-medium text-primary">
                   <Check className="size-4" /> In stock
                   {lowStock && (
-                    <span className="text-accent">· only {product.stock} left</span>
+                    <span className="text-[hsl(var(--clay))]">· only a few left</span>
                   )}
                 </span>
               )}
@@ -282,12 +293,12 @@ export default function ProductDetail() {
 
         <Reveal className="mt-14">
           <Tabs defaultValue="description" className="w-full">
-            <TabsList className="bg-secondary">
+            <TabsList className="w-full justify-start overflow-x-auto bg-secondary no-scrollbar">
               <TabsTrigger value="description">Description</TabsTrigger>
               <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
               <TabsTrigger value="usage">How to use</TabsTrigger>
               <TabsTrigger value="reviews">
-                Reviews ({reviews?.length ?? 0})
+                Reviews ({reviewList.length})
               </TabsTrigger>
             </TabsList>
             <TabsContent value="description" className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
@@ -302,62 +313,55 @@ export default function ProductDetail() {
             <TabsContent value="reviews" className="mt-6">
               <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
                 <div className="space-y-4">
-                  {/* Rating Header Summary */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/80 bg-secondary/30 p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex flex-col">
-                        <span className="font-display text-3xl font-bold text-foreground">
-                          {product.rating > 0 ? product.rating.toFixed(1) : "5.0"}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">out of 5.0</span>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <StarRating rating={product.rating || 5} showCount={false} size={16} />
-                        <span className="text-xs text-muted-foreground font-medium">
-                          Based on {reviews?.length ?? 0} verified customer {reviews?.length === 1 ? "review" : "reviews"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                      <ShieldCheck className="size-4" /> 100% Genuine Reviews
-                    </div>
-                  </div>
-
-                  {(reviews ?? []).length === 0 ? (
+                  {reviewList.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-border p-8 text-center">
                       <p className="text-sm font-medium text-foreground">No customer reviews yet</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Be the first to share your experience with this formulation.
+                        Be the first to share your experience with this product.
                       </p>
                     </div>
                   ) : (
-                    (reviews ?? []).map((r) => (
-                      <div key={r.id} className="rounded-xl border border-border bg-card p-4.5 shadow-2xs transition-all hover:shadow-soft">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-foreground text-sm">{r.author}</span>
-                            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                              <ShieldCheck className="size-3" /> Verified Buyer
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/80 bg-secondary/30 p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex flex-col">
+                            <span className="font-display text-3xl font-bold text-foreground">
+                              {reviewAverage.toFixed(1)}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">out of 5.0</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <StarRating rating={reviewAverage} showCount={false} size={16} />
+                            <span className="text-xs font-medium text-muted-foreground">
+                              Based on {reviewList.length} {reviewList.length === 1 ? "review" : "reviews"}
                             </span>
                           </div>
-                          <span className="text-xs text-muted-foreground">{formatDate(r.createdAt)}</span>
                         </div>
-                        <div className="mt-1.5">
-                          <StarRating rating={r.rating} showCount={false} size={13} />
-                        </div>
-                        <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{r.comment}</p>
                       </div>
-                    ))
+                      {reviewList.map((r) => (
+                        <div key={r.id} className="rounded-xl border border-border bg-card p-4 shadow-2xs transition-all hover:shadow-soft">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-foreground">{r.author}</span>
+                            <span className="text-xs text-muted-foreground">{formatDate(r.createdAt)}</span>
+                          </div>
+                          <div className="mt-1.5">
+                            <StarRating rating={r.rating} showCount={false} size={13} />
+                          </div>
+                          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{r.comment}</p>
+                        </div>
+                      ))}
+                    </>
                   )}
                 </div>
 
                 {/* Write a Review Box */}
                 <div className="h-fit rounded-2xl border border-border bg-card p-5 shadow-soft">
                   <h3 className="font-display text-lg font-semibold text-foreground">
-                    Write a Customer Review
+                    Share your experience
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Share your experience with fellow shoppers across Ghana.
+                    Reviews are saved on this device for now — a shared review
+                    system is on the way.
                   </p>
 
                   <form className="mt-4 space-y-3.5" onSubmit={submitReview}>
@@ -390,7 +394,7 @@ export default function ProductDetail() {
                     </div>
 
                     <Button type="submit" className="w-full shadow-gold" disabled={submitting}>
-                      {submitting ? "Submitting review…" : "Submit Verified Review"}
+                      {submitting ? "Submitting review…" : "Submit review"}
                     </Button>
                   </form>
                 </div>
