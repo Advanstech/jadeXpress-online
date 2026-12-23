@@ -55,11 +55,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:flex-row lg:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
       {/* Standalone Sidebar (desktop rail + phone top bar & drawer) */}
       <AdminSidebar />
 
-      <main className="relative min-w-0 flex-1 custom-scrollbar scroll-smooth lg:overflow-y-auto">
+      <main className="relative min-w-0 flex-1">
         {/* Subtle background glow effect */}
         <div className="absolute top-0 inset-x-0 h-[500px] bg-gradient-to-b from-primary/5 to-transparent pointer-events-none -z-10" />
 

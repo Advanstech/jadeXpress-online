@@ -16,6 +16,31 @@ export interface TrackedTimelineEvent {
   createdAt: string;
 }
 
+/**
+ * One canonical timeline for both the admin workspace and the customer view:
+ * oldest first, running strictly from when the order was created to its latest
+ * delivery status. The API appends events in order, but ties and out-of-band
+ * writes can scramble them — sort defensively (stable on equal timestamps) and
+ * never let an old row lose its "Order placed" starting point.
+ */
+export function orderTimeline(
+  timeline: TrackedTimelineEvent[] | null | undefined,
+  createdAt: string,
+): TrackedTimelineEvent[] {
+  const events = (timeline ?? [])
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => {
+      const diff = Date.parse(a.event.createdAt) - Date.parse(b.event.createdAt);
+      return Number.isNaN(diff) || diff === 0 ? a.index - b.index : diff;
+    })
+    .map(({ event }) => event);
+
+  if (!events.some((event) => event.status === "pending")) {
+    events.unshift({ status: "pending", note: "Order placed", createdAt });
+  }
+  return events;
+}
+
 export interface TrackedOrder {
   id: string;
   orderNumber: string;

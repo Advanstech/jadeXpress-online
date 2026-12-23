@@ -60,7 +60,8 @@ export default function AdminOrders() {
   const updateStatus = async (orderId: string, next: OrderStatus) => {
     setUpdating(orderId);
     try {
-      await api.put(`storefront/orders/${orderId}/status`, { status: next, note: "Status updated by store admin" });
+      // Let the API derive the timeline line from the status + saved courier.
+      await api.put(`storefront/orders/${orderId}/status`, { status: next });
       toast.success(`Order marked ${next}.`);
       invalidate();
     } catch (error) {

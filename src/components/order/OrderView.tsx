@@ -3,9 +3,10 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { formatDate, formatDateTime, formatGHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type {
-  TrackedOrderItem,
-  TrackedTimelineEvent,
+import {
+  orderTimeline,
+  type TrackedOrderItem,
+  type TrackedTimelineEvent,
 } from "@/lib/orders";
 
 interface OrderViewProps {
@@ -158,6 +159,7 @@ function DeliveryProgress({
 }
 
 export function OrderView(order: OrderViewProps) {
+  const timeline = orderTimeline(order.timeline, order.createdAt);
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/40 p-5">
@@ -185,7 +187,7 @@ export function OrderView(order: OrderViewProps) {
         </div>
       </div>
 
-      <DeliveryProgress status={order.status} timeline={order.timeline} />
+      <DeliveryProgress status={order.status} timeline={timeline} />
 
       <div className="grid gap-8 p-5 md:grid-cols-2">
         <div>
@@ -300,7 +302,7 @@ export function OrderView(order: OrderViewProps) {
           Status timeline
         </h3>
         <ol className="mt-4 space-y-4">
-          {order.timeline.map((event, i) => (
+          {timeline.map((event, i) => (
             <li key={i} className="flex gap-3">
               <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
                 <Check className="size-3.5" />

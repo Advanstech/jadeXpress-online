@@ -15,6 +15,7 @@ import { useAdmin } from "@/context/AuthContext";
 import { canViewAllTransactions } from "@/config/site";
 import { api } from "@/lib/api";
 import { formatDateTime, formatGHS } from "@/lib/format";
+import { orderTimeline } from "@/lib/orders";
 import type { OrderStatus } from "@/types";
 
 const statuses: OrderStatus[] = ["pending", "processing", "shipped", "delivered", "cancelled"];
@@ -23,12 +24,17 @@ function paymentTone(status: string) {
   return status === "paid" ? "success" : status === "failed" ? "danger" : "warning";
 }
 
-function statusTone(status: string) {
+function statusTone(status: string): "success" | "warning" | "danger" | "info" | "jade" | "neutral" {
   if (status === "delivered") return "success";
   if (status === "cancelled") return "danger";
   if (status === "shipped") return "info";
   if (status === "processing") return "jade";
+  if (status === "delivery_update") return "neutral";
   return "warning";
+}
+
+function timelineLabel(status: string) {
+  return status === "delivery_update" ? "Delivery update" : status.replaceAll("_", " ");
 }
 
 export default function AdminOrderDetailPage() {
@@ -61,7 +67,9 @@ export default function AdminOrderDetailPage() {
     if (!order || status === order.status) return;
     setUpdating(true);
     try {
-      await api.put(`storefront/orders/${order.id}/status`, { status, note: "Status updated from the order workspace" });
+      // No generic note: the API writes the delivery-aware line (e.g. "Handed
+      // to Speedaf Express for delivery") from the saved courier block.
+      await api.put(`storefront/orders/${order.id}/status`, { status });
       toast.success(`${order.orderNumber} marked ${status}.`);
       await Promise.all([refetch(), invalidate()]);
     } catch (error) {
@@ -95,6 +103,9 @@ export default function AdminOrderDetailPage() {
   const address = order.shippingAddress;
   const courier = address.courier;
   const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  // Canonical order: from when the order was created to the latest delivery
+  // status, matching the customer's status timeline.
+  const timeline = orderTimeline(order.timeline, order.createdAt);
 
   return (
     <div className="space-y-6 pb-10">
@@ -147,13 +158,13 @@ export default function AdminOrderDetailPage() {
 
           <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
             <div className="flex items-center gap-2"><Truck className="size-5 text-primary" /><h2 className="font-display text-lg font-semibold">Fulfilment timeline</h2></div>
-            {order.timeline.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">No timeline events yet.</p> : (
+            {timeline.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">No timeline events yet.</p> : (
               <ol className="mt-5 space-y-0">
-                {[...order.timeline].reverse().map((event, index) => (
+                {timeline.map((event, index) => (
                   <li key={`${event.createdAt}-${index}`} className="relative flex gap-3 pb-5 last:pb-0">
-                    {index < order.timeline.length - 1 && <span className="absolute left-[7px] top-4 h-full w-px bg-border" />}
+                    {index < timeline.length - 1 && <span className="absolute left-[7px] top-4 h-full w-px bg-border" />}
                     <span className="relative mt-1.5 size-[15px] shrink-0 rounded-full border-4 border-card bg-primary" />
-                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><AdminBadge tone={statusTone(event.status)}>{event.status.replaceAll("_", " ")}</AdminBadge><time className="text-xs text-muted-foreground">{formatDateTime(event.createdAt)}</time></div><p className="mt-1.5 text-sm leading-relaxed text-foreground">{event.note}</p></div>
+                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><AdminBadge tone={statusTone(event.status)}>{timelineLabel(event.status)}</AdminBadge><time className="text-xs text-muted-foreground">{formatDateTime(event.createdAt)}</time></div><p className="mt-1.5 text-sm leading-relaxed text-foreground">{event.note}</p></div>
                   </li>
                 ))}
               </ol>
